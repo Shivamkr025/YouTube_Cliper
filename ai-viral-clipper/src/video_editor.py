@@ -334,8 +334,8 @@ class VideoEditor:
 
         if process.returncode != 0:
             logger.warning(f"Subtitles filter or advanced mix had a warning: {process.stderr[-300:]}")
-            # Fallback without subtitles filter if libass path was problematic on Windows
-            fallback_vf = f"crop={crop_w}:{crop_h}:{crop_x}:0,scale=1080:1920:flags=fast_bilinear"
+            # Fallback without subtitles filter if libass path was problematic on Windows (keep HD quality!)
+            fallback_vf = f"crop={crop_w}:{crop_h}:{crop_x}:0,scale=1080:1920:flags=lanczos,unsharp=5:5:0.7:5:5:0.3"
             fallback_cmd = [
                 self.ffmpeg_path, "-y",
                 "-ss", str(start_time),
@@ -343,9 +343,11 @@ class VideoEditor:
                 "-i", video_path,
                 "-vf", fallback_vf,
                 "-c:v", "libx264",
-                "-preset", "veryfast",
-                "-crf", "23",
+                "-preset", "faster",
+                "-crf", "18",
+                "-b:v", "8M",
                 "-c:a", "aac",
+                "-b:a", "256k",
                 "-pix_fmt", "yuv420p",
                 final_output_path
             ]

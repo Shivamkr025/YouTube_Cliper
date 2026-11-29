@@ -202,7 +202,18 @@ class YouTubeDownloader:
                 if min(w, h) >= 720:
                     is_hd = True
                 else:
-                    logger.warning(f"Cached video '{existing_videos[0]}' is low resolution ({w}x{h} < 720p). Overwriting with fresh HD stream...")
+                    logger.warning(f"Cached video '{existing_videos[0]}' is low resolution ({w}x{h} < 720p). Deleting low-res cache & re-downloading HD...")
+                    for old_f in existing_videos:
+                        try:
+                            os.remove(old_f)
+                        except Exception:
+                            pass
+                    for old_a in [audio_output_path, audio_mp3_path]:
+                        if os.path.exists(old_a):
+                            try:
+                                os.remove(old_a)
+                            except Exception:
+                                pass
             except Exception:
                 is_hd = True
         
@@ -220,10 +231,11 @@ class YouTubeDownloader:
 
         if lang_tag == "hi":
             format_str = (
-                "bestvideo[height<=720][ext=mp4]+bestaudio[language^=hi]/"
                 "bestvideo[height<=1080][ext=mp4]+bestaudio[language^=hi]/"
-                "bestvideo[height<=720][ext=mp4]+bestaudio/"
-                "best[height<=720]"
+                "bestvideo[height<=1080]+bestaudio[language^=hi]/"
+                "bestvideo[height<=720][ext=mp4]+bestaudio[language^=hi]/"
+                "bestvideo[height<=720]+bestaudio[language^=hi]/"
+                "bestvideo[height<=1080]+bestaudio/bestvideo+bestaudio/best"
             )
         else:
             format_str = (
@@ -231,14 +243,13 @@ class YouTubeDownloader:
                 "bestvideo[height<=1080]+bestaudio/bestvideo+bestaudio/best"
             )
 
-        # 1. Download Video (with language-prioritized audio track)
+        # 1. Download Video (with language-prioritized audio track & >=720p HD verification)
         if not existing_videos or not is_hd:
             download_strategies = [
-                {"name": "Default with cookies", "use_browser_cookies": True, "clients": ["mweb", "android", "web"]},
-                {"name": "No-cookie Mobile Fallback", "use_browser_cookies": False, "clients": ["mweb", "android"]},
-                {"name": "Android Client Only", "use_browser_cookies": False, "clients": ["android"]},
-                {"name": "iOS Client Fallback", "use_browser_cookies": False, "clients": ["ios"]},
-                {"name": "TV Embedded Fallback", "use_browser_cookies": False, "clients": ["tv_embedded"]},
+                {"name": "Standard Full HD + Multi-Lang", "use_browser_cookies": False, "clients": None},
+                {"name": "Standard + Cookies", "use_browser_cookies": True, "clients": None},
+                {"name": "TV Embedded Client", "use_browser_cookies": False, "clients": ["tv_embedded"]},
+                {"name": "Web + Android Fallback", "use_browser_cookies": False, "clients": ["web", "android"]},
             ]
             download_success = False
             last_dl_err = None
@@ -247,17 +258,21 @@ class YouTubeDownloader:
                 ydl_opts_video = self._get_base_ydl_opts()
                 if not strat["use_browser_cookies"]:
                     ydl_opts_video.pop("cookiesfrombrowser", None)
-                ydl_opts_video["extractor_args"] = {
-                    "youtube": {
-                        "player_client": strat["clients"],
-                        "player_skip": ["webpage", "configs"],
+                if strat["clients"] is None:
+                    # Use yt-dlp default extractor args so 1080p DASH & [hi] dubbed audio tracks are visible!
+                    ydl_opts_video.pop("extractor_args", None)
+                else:
+                    ydl_opts_video["extractor_args"] = {
+                        "youtube": {
+                            "player_client": strat["clients"],
+                        }
                     }
-                }
                 ydl_opts_video.update({
                     "format": format_str,
                     "outtmpl": video_output_template,
                     "merge_output_format": "mp4",
                     "ffmpeg_location": ffmpeg_dir,
+                    "overwrites": True,
                     "quiet": False,
                     "no_warnings": True,
                 })
@@ -266,6 +281,29 @@ class YouTubeDownloader:
                 try:
                     with yt_dlp.YoutubeDL(ydl_opts_video) as ydl:
                         ydl.download([url])
+
+                    # Verify downloaded file is actually HD (>= 720p) before accepting
+                    dl_files = [
+                        os.path.join(self.raw_videos_dir, f)
+                        for f in os.listdir(self.raw_videos_dir)
+                        if _matches_lang(f) and not f.endswith(".part")
+                    ]
+                    if dl_files:
+                        import cv2
+                        cap = cv2.VideoCapture(dl_files[0])
+                        dw = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+                        dh = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+                        cap.release()
+                        logger.info(f"Downloaded resolution: {dw}x{dh}")
+                        if min(dw, dh) < 720 and strat != download_strategies[-1]:
+                            logger.warning(f"Strategy '{strat['name']}' gave low-res {dw}x{dh}. Retrying next strategy for HD...")
+                            for bad_f in dl_files:
+                                try:
+                                    os.remove(bad_f)
+                                except Exception:
+                                    pass
+                            continue
+
                     download_success = True
                     break
                 except Exception as e:
