@@ -70,7 +70,7 @@ class YouTubeDownloader:
         return next((os.path.abspath(f) for f in candidates if os.path.exists(f)), None)
 
     @classmethod
-    def _get_base_ydl_opts(cls) -> Dict[str, Any]:
+    def _get_base_ydl_opts(cls, use_default_headers: bool = False) -> Dict[str, Any]:
         """Base options for yt-dlp to bypass bot detection, 403 blocks, and login walls."""
         opts = {
             "noplaylist": True,
@@ -78,24 +78,25 @@ class YouTubeDownloader:
             "geo_bypass": True,
             "socket_timeout": 30,
             "retries": 3,
-            "extractor_args": {
+        }
+        if not use_default_headers:
+            opts["extractor_args"] = {
                 "youtube": {
                     "player_client": ["mweb", "android", "web"],
                     "player_skip": ["webpage", "configs"],
                 }
-            },
-            "http_headers": {
+            }
+            opts["http_headers"] = {
                 "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
                 "Accept-Language": "en-US,en;q=0.9",
             }
-        }
 
         cookie_file = cls._find_cookie_file()
         if cookie_file:
             logger.info(f"Using cookies file: {cookie_file}")
             opts["cookiefile"] = cookie_file
         elif sys.platform == "win32":
-            # Fallback to local Chrome browser cookies if on Windows and cookies.txt absent
+            # Fallback to local browser cookies if on Windows and cookies.txt absent
             try:
                 opts["cookiesfrombrowser"] = ("chrome",)
             except Exception:
@@ -255,11 +256,12 @@ class YouTubeDownloader:
             last_dl_err = None
 
             for strat in download_strategies:
-                ydl_opts_video = self._get_base_ydl_opts()
+                use_def_hdr = (strat["clients"] is None)
+                ydl_opts_video = self._get_base_ydl_opts(use_default_headers=use_def_hdr)
                 if not strat["use_browser_cookies"]:
                     ydl_opts_video.pop("cookiesfrombrowser", None)
                 if strat["clients"] is None:
-                    # Use yt-dlp default extractor args so 1080p DASH & [hi] dubbed audio tracks are visible!
+                    # Use yt-dlp default extractor args & headers so 1080p DASH & [hi] dubbed audio tracks are visible!
                     ydl_opts_video.pop("extractor_args", None)
                 else:
                     ydl_opts_video["extractor_args"] = {

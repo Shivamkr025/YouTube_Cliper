@@ -144,66 +144,97 @@ function resetGenerateButton() {
 let cachedRenderedClips = [];
 let selectedClipFilenames = new Set();
 
+const CLIP_CATEGORIES = [
+  "MrBeast / Entertainment",
+  "Motivation",
+  "Podcast",
+  "Tech & AI",
+  "Gaming",
+  "Comedy",
+  "Pro Edits",
+  "Uncategorized"
+];
+
 async function loadRenderedClips() {
-  const container = document.getElementById("clips-grid");
   try {
     const res = await fetch(API_BASE + "/api/clips");
     const clips = await res.json();
     cachedRenderedClips = clips || [];
+    renderFilteredClips();
+  } catch (e) {
+    console.error("Failed to load clips:", e);
+  }
+}
 
-    if (!clips || clips.length === 0) {
-      selectedClipFilenames.clear();
-      updateSelectedClipsUI();
-      container.innerHTML = `
-        <div class="col-span-full py-16 text-center text-slate-500 glass-card rounded-3xl border border-dashed border-slate-800">
-          <i data-lucide="film" class="w-10 h-10 mx-auto text-slate-600 mb-2"></i>
-          <p class="text-sm">No shorts rendered yet. Paste a link above and click Generate!</p>
+function renderFilteredClips() {
+  const container = document.getElementById("clips-grid");
+  const filterCat = document.getElementById("gallery-category-filter")?.value || "ALL";
+  const clips = filterCat === "ALL"
+    ? cachedRenderedClips
+    : cachedRenderedClips.filter(c => (c.category || "Uncategorized") === filterCat);
+
+  if (!clips || clips.length === 0) {
+    updateSelectedClipsUI();
+    container.innerHTML = `
+      <div class="col-span-full py-16 text-center text-zinc-400 glass-card rounded-3xl border border-dashed border-zinc-800">
+        <i data-lucide="film" class="w-10 h-10 mx-auto text-zinc-600 mb-2"></i>
+        <p class="text-sm font-medium">${filterCat === "ALL" ? "No shorts rendered yet. Paste a link above and click Generate!" : "No clips found in category '" + filterCat + "'."}</p>
+      </div>
+    `;
+    lucide.createIcons();
+    return;
+  }
+
+  container.innerHTML = clips.map((clip, idx) => {
+    const fullVideoUrl = clip.video_url.startsWith('http') ? clip.video_url : API_BASE + clip.video_url;
+    const fullThumbUrl = clip.thumbnail_url ? (clip.thumbnail_url.startsWith('http') ? clip.thumbnail_url : API_BASE + clip.thumbnail_url) : null;
+    const isChecked = selectedClipFilenames.has(clip.filename) ? "checked" : "";
+    const isSelected = selectedClipFilenames.has(clip.filename);
+    const currentCat = clip.category || "Uncategorized";
+    const catOptions = CLIP_CATEGORIES.map(cat =>
+      `<option value="${cat}" ${cat === currentCat ? 'selected' : ''}>${cat}</option>`
+    ).join("");
+
+    return `
+    <div class="glass-card rounded-3xl overflow-hidden border ${isSelected ? 'border-rose-500 shadow-rose-950/40 ring-1 ring-rose-500/50' : 'border-zinc-800/80'} transition flex flex-col justify-between group shadow-xl relative" id="card-${clip.filename.replace(/[^a-zA-Z0-9]/g, '_')}">
+      
+      <!-- Selection Checkbox (Tick for batch schedule or delete) -->
+      <label class="absolute top-3 left-3 z-20 flex items-center space-x-1.5 px-2.5 py-1 rounded-xl bg-black/85 backdrop-blur-md border border-slate-700 shadow-lg cursor-pointer hover:border-rose-500 transition" onclick="event.stopPropagation()">
+        <input type="checkbox" class="clip-selector-cb w-4 h-4 accent-rose-500 rounded cursor-pointer" data-filename="${clip.filename}" ${isChecked} onchange="onClipCheckboxChange('${clip.filename}', this.checked)">
+        <span class="text-[11px] font-bold text-white select-none">Clip #${clip.clip_id || idx + 1}</span>
+      </label>
+
+      <!-- 9:16 Video / High-CTR Thumbnail Poster Preview -->
+      <div class="relative aspect-[9/16] bg-black/60 overflow-hidden cursor-pointer" onclick="openVideoModal('${fullVideoUrl}')">
+        ${fullThumbUrl ? 
+          `<img src="${fullThumbUrl}" alt="High-CTR Poster" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">` : 
+          `<video src="${fullVideoUrl}#t=0.5" preload="metadata" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"></video>`
+        }
+        <div class="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+          <div class="w-12 h-12 rounded-full bg-rose-600/90 flex items-center justify-center shadow-lg">
+            <i data-lucide="play" class="w-5 h-5 text-white ml-0.5"></i>
+          </div>
         </div>
-      `;
-      lucide.createIcons();
-      return;
-    }
-
-    container.innerHTML = clips.map((clip, idx) => {
-      const fullVideoUrl = clip.video_url.startsWith('http') ? clip.video_url : API_BASE + clip.video_url;
-      const fullThumbUrl = clip.thumbnail_url ? (clip.thumbnail_url.startsWith('http') ? clip.thumbnail_url : API_BASE + clip.thumbnail_url) : null;
-      const isChecked = selectedClipFilenames.has(clip.filename) ? "checked" : "";
-      const isSelected = selectedClipFilenames.has(clip.filename);
-
-      return `
-      <div class="glass-card rounded-3xl overflow-hidden border ${isSelected ? 'border-rose-500 shadow-rose-950/40 ring-1 ring-rose-500/50' : 'border-slate-800/80 hover:border-slate-700'} transition flex flex-col justify-between group shadow-xl relative" id="card-${clip.filename.replace(/[^a-zA-Z0-9]/g, '_')}">
-        
-        <!-- Selection Checkbox (Tick for sequenced batch upload) -->
-        <label class="absolute top-3 left-3 z-20 flex items-center space-x-1.5 px-2.5 py-1 rounded-xl bg-black/85 backdrop-blur-md border border-slate-700 shadow-lg cursor-pointer hover:border-rose-500 transition" onclick="event.stopPropagation()">
-          <input type="checkbox" class="clip-selector-cb w-4 h-4 accent-rose-500 rounded cursor-pointer" data-filename="${clip.filename}" ${isChecked} onchange="onClipCheckboxChange('${clip.filename}', this.checked)">
-          <span class="text-[11px] font-bold text-white select-none">Clip #${clip.clip_id || idx + 1}</span>
-        </label>
-
-        <!-- 9:16 Video / High-CTR Thumbnail Poster Preview -->
-        <div class="relative aspect-[9/16] bg-black/60 overflow-hidden cursor-pointer" onclick="openVideoModal('${fullVideoUrl}')">
-          ${fullThumbUrl ? 
-            `<img src="${fullThumbUrl}" alt="High-CTR Poster" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">` : 
-            `<video src="${fullVideoUrl}#t=0.5" preload="metadata" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"></video>`
-          }
-          <div class="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
-            <div class="w-12 h-12 rounded-full bg-rose-600/90 flex items-center justify-center shadow-lg">
-              <i data-lucide="play" class="w-5 h-5 text-white ml-0.5"></i>
-            </div>
-          </div>
-          <div class="absolute top-3 right-3 flex items-center space-x-1">
-            ${fullThumbUrl ? `<span class="px-2 py-0.5 rounded-lg bg-black/80 backdrop-blur-md text-[10px] font-bold text-amber-400 border border-amber-500/30">Auto-Thumb</span>` : ''}
-            <span class="px-2 py-0.5 rounded-lg bg-black/80 backdrop-blur-md text-[10px] font-bold text-emerald-400 border border-white/10">
-              ${clip.duration ? clip.duration + 's' : '9:16'}
-            </span>
-          </div>
+        <div class="absolute top-3 right-3 flex items-center space-x-1">
+          ${fullThumbUrl ? `<span class="px-2 py-0.5 rounded-lg bg-black/80 backdrop-blur-md text-[10px] font-bold text-amber-400 border border-amber-500/30">Auto-Thumb</span>` : ''}
+          <span class="px-2 py-0.5 rounded-lg bg-black/80 backdrop-blur-md text-[10px] font-bold text-emerald-400 border border-white/10">
+            ${clip.duration ? clip.duration + 's' : '9:16'}
+          </span>
         </div>
+      </div>
 
-        <!-- Info & Multi-Channel Actions -->
-        <div class="p-4 space-y-3 flex-1 flex flex-col justify-between">
-          <div>
-            <h4 class="text-xs sm:text-sm font-bold text-white line-clamp-2 leading-snug">${clip.title || clip.filename}</h4>
-            <p class="text-[11px] text-slate-400 line-clamp-2 mt-1">${clip.hook_reason || clip.description || 'Auto-generated Short'}</p>
+      <!-- Info, Category Dropdown & Multi-Channel Actions -->
+      <div class="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
+        <div>
+          <div class="mb-2">
+            <select onchange="setClipCategory('${clip.filename}', this.value)" onclick="event.stopPropagation()"
+              class="w-full px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] font-semibold text-zinc-200 focus:outline-none focus:border-violet-500">
+              ${catOptions}
+            </select>
           </div>
+          <h4 class="text-xs sm:text-sm font-bold text-white line-clamp-2 leading-snug">${clip.title || clip.filename}</h4>
+          <p class="text-[11px] text-zinc-400 line-clamp-2 mt-1">${clip.hook_reason || clip.description || 'Auto-generated Short'}</p>
+        </div>
 
           <div class="pt-2 border-t border-slate-800/80 space-y-1.5">
             <div class="grid grid-cols-2 gap-1.5">
@@ -274,26 +305,53 @@ function onClipCheckboxChange(filename, isChecked) {
   updateSelectedClipsUI();
 }
 
-function toggleSelectAllClips(selectAll) {
-  if (selectAll) {
-    cachedRenderedClips.forEach(c => selectedClipFilenames.add(c.filename));
-  } else {
-    selectedClipFilenames.clear();
+async function setClipCategory(filename, category) {
+  const item = cachedRenderedClips.find(c => c.filename === filename);
+  if (item) item.category = category;
+  try {
+    await fetch(API_BASE + "/api/clips/category", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename, category })
+    });
+  } catch (e) {
+    console.error("Category save error:", e);
   }
-  document.querySelectorAll(".clip-selector-cb").forEach(cb => {
+}
+
+async function deleteSelectedClips() {
+  if (selectedClipFilenames.size === 0) return;
+  const count = selectedClipFilenames.size;
+  if (!confirm(`Kya aap selected ${count} clip(s) ko permanently delete karna chahte hain?`)) return;
+  try {
+    const res = await fetch(API_BASE + "/api/clips/delete-batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filenames: Array.from(selectedClipFilenames) })
+    });
+    if (res.ok) {
+      selectedClipFilenames.clear();
+      await loadRenderedClips();
+    } else {
+      const data = await res.json();
+      alert("Batch delete failed: " + (data.detail || "Error"));
+    }
+  } catch (e) {
+    alert("Batch delete error: " + e);
+  }
+}
+
+function toggleSelectAllClips(selectAll) {
+  const visibleCheckboxes = document.querySelectorAll(".clip-selector-cb");
+  visibleCheckboxes.forEach(cb => {
+    const fn = cb.getAttribute("data-filename");
     cb.checked = selectAll;
-  });
-  cachedRenderedClips.forEach(c => {
-    const safeId = "card-" + c.filename.replace(/[^a-zA-Z0-9]/g, '_');
-    const card = document.getElementById(safeId);
+    if (selectAll) selectedClipFilenames.add(fn);
+    else selectedClipFilenames.delete(fn);
+    const card = document.getElementById("card-" + fn.replace(/[^a-zA-Z0-9]/g, '_'));
     if (card) {
-      if (selectAll) {
-        card.classList.add("border-rose-500", "shadow-rose-950/40", "ring-1", "ring-rose-500/50");
-        card.classList.remove("border-slate-800/80");
-      } else {
-        card.classList.remove("border-rose-500", "shadow-rose-950/40", "ring-1", "ring-rose-500/50");
-        card.classList.add("border-slate-800/80");
-      }
+      if (selectAll) card.classList.add("border-rose-500", "ring-1", "ring-rose-500/50");
+      else card.classList.remove("border-rose-500", "ring-1", "ring-rose-500/50");
     }
   });
   updateSelectedClipsUI();
@@ -304,14 +362,16 @@ function updateSelectedClipsUI() {
   const badge = document.getElementById("selected-clips-badge");
   const btn = document.getElementById("btn-schedule-selected");
   const btnText = document.getElementById("btn-schedule-selected-text");
+  const delBtn = document.getElementById("btn-delete-selected");
+  const delBtnText = document.getElementById("btn-delete-selected-text");
   const selectAllCb = document.getElementById("select-all-clips-cb");
 
   if (badge) {
     badge.innerText = `${count} selected`;
     if (count > 0) {
-      badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30";
+      badge.className = "px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30";
     } else {
-      badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400 border border-slate-700";
+      badge.className = "px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800";
     }
   }
 
@@ -319,16 +379,29 @@ function updateSelectedClipsUI() {
     if (count > 0) {
       btn.disabled = false;
       btn.classList.remove("opacity-50", "cursor-not-allowed");
-      btnText.innerText = `⚡ Schedule Selected (${count})`;
+      btnText.innerText = `Schedule Selected (${count})`;
     } else {
       btn.disabled = true;
       btn.classList.add("opacity-50", "cursor-not-allowed");
-      btnText.innerText = `⚡ Schedule Selected (0)`;
+      btnText.innerText = `Schedule Selected (0)`;
     }
   }
 
-  if (selectAllCb && cachedRenderedClips.length > 0) {
-    selectAllCb.checked = (count === cachedRenderedClips.length);
+  if (delBtn && delBtnText) {
+    if (count > 0) {
+      delBtn.disabled = false;
+      delBtn.classList.remove("opacity-50", "cursor-not-allowed");
+      delBtnText.innerText = `Delete Selected (${count})`;
+    } else {
+      delBtn.disabled = true;
+      delBtn.classList.add("opacity-50", "cursor-not-allowed");
+      delBtnText.innerText = `Delete Selected (0)`;
+    }
+  }
+
+  const visibleCbs = document.querySelectorAll(".clip-selector-cb");
+  if (selectAllCb && visibleCbs.length > 0) {
+    selectAllCb.checked = Array.from(visibleCbs).every(cb => cb.checked);
   }
 }
 

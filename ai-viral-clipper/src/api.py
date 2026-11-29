@@ -110,12 +110,11 @@ def background_video_worker(req: Dict[str, Any]):
         pipeline_state["progress"] = 70
         pipeline_state["message"] = f"Editing & face-cropping {len(viral_clips)} vertical Shorts..."
 
-        enable_vo = req.get("enable_voiceover", True)
+        enable_vo = req.get("enable_voiceover", False)
         speed_factor = float(req.get("speed_factor", 1.0))
         subtitle_color = str(req.get("subtitle_color", "yellow"))
         bgm_volume = float(req.get("bgm_volume", 0.12))
         detected_lang = transcript_data.get("language", audio_language)
-        vo_voice = VoiceoverGenerator.select_voice_for_language(detected_lang, req.get("tts_voice"))
 
         voice_gen = VoiceoverGenerator() if enable_vo else None
         editor = VideoEditor()
@@ -128,7 +127,7 @@ def background_video_worker(req: Dict[str, Any]):
 
             if enable_vo and vo_script:
                 try:
-                    vo_path = voice_gen.generate_voiceover(vo_script, f"vo_{video_id}{lang_tag}_{clip_id}.mp3", voice=vo_voice)
+                    vo_path = voice_gen.generate_voiceover(vo_script, f"vo_{video_id}{lang_tag}_{clip_id}.mp3")
                 except Exception as e:
                     logger.warning(f"Voiceover skip: {e}")
 
@@ -221,6 +220,15 @@ async def list_clips(request):
             except Exception:
                 pass
 
+    cat_file = os.path.join(TEMP_DIR, "clip_categories.json")
+    clip_categories = {}
+    if os.path.exists(cat_file):
+        try:
+            with open(cat_file, "r", encoding="utf-8") as cf:
+                clip_categories = json.load(cf)
+        except Exception:
+            pass
+
     results = []
     for f in files:
         clip_id = None
@@ -240,12 +248,14 @@ async def list_clips(request):
         if duration_val is None:
             duration_val = int(meta.get("end_time", 30) - meta.get("start_time", 0)) if meta else 45
 
+        default_cat = "Pro Edits" if f.startswith("pro_edit_") else "Uncategorized"
         results.append({
             "filename": f,
             "video_url": f"/media/shorts/{f}",
             "thumbnail_url": thumb_url,
             "clip_id": clip_id,
             "is_pro_edit": f.startswith("pro_edit_"),
+            "category": clip_categories.get(f, default_cat),
             "title": meta.get("title", f.replace(".mp4", "")),
             "description": meta.get("description", ""),
             "hook_reason": meta.get("hook_reason", ""),
@@ -253,6 +263,42 @@ async def list_clips(request):
         })
 
     return JSONResponse(results)
+
+async def set_clip_category(request):
+    req_data = await request.json()
+    filename = os.path.basename(req_data.get("filename", ""))
+    category = str(req_data.get("category", "Uncategorized")).strip() or "Uncategorized"
+    if not filename:
+        return JSONResponse({"detail": "Invalid filename"}, status_code=400)
+    cat_file = os.path.join(TEMP_DIR, "clip_categories.json")
+    data = {}
+    if os.path.exists(cat_file):
+        try:
+            with open(cat_file, "r", encoding="utf-8") as cf:
+                data = json.load(cf)
+        except Exception:
+            data = {}
+    data[filename] = category
+    with open(cat_file, "w", encoding="utf-8") as cf:
+        json.dump(data, cf, indent=2)
+    return JSONResponse({"success": True, "filename": filename, "category": category})
+
+async def delete_clips_batch(request):
+    req_data = await request.json()
+    filenames = req_data.get("filenames", [])
+    deleted = []
+    for raw_name in filenames:
+        filename = os.path.basename(str(raw_name))
+        if not filename or not filename.endswith(".mp4"):
+            continue
+        video_path = os.path.join(FINAL_SHORTS_DIR, filename)
+        if os.path.exists(video_path):
+            os.remove(video_path)
+            deleted.append(filename)
+        thumb_path = video_path.replace(".mp4", "_thumb.jpg")
+        if os.path.exists(thumb_path):
+            os.remove(thumb_path)
+    return JSONResponse({"success": True, "deleted_count": len(deleted), "deleted": deleted})
 
 async def delete_clip(request):
     filename = os.path.basename(request.path_params.get("filename", ""))
@@ -840,6 +886,8 @@ routes = [
     Route("/api/health", endpoint=health_check, methods=["GET"]),
     Route("/api/generate", endpoint=start_generation, methods=["POST"]),
     Route("/api/clips", endpoint=list_clips, methods=["GET"]),
+    Route("/api/clips/category", endpoint=set_clip_category, methods=["POST"]),
+    Route("/api/clips/delete-batch", endpoint=delete_clips_batch, methods=["POST"]),
     Route("/api/clips/{filename}", endpoint=delete_clip, methods=["DELETE"]),
     Route("/api/settings", endpoint=get_settings, methods=["GET"]),
     Route("/api/settings", endpoint=save_settings, methods=["POST"]),
