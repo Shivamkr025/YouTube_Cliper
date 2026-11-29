@@ -25,6 +25,13 @@ class VoiceoverGenerator:
         self.temp_dir = os.path.abspath(temp_dir)
         os.makedirs(self.temp_dir, exist_ok=True)
 
+    @classmethod
+    def select_voice_for_language(cls, language: Optional[str], requested_voice: Optional[str] = None) -> str:
+        """Auto-selects hi-IN-MadhurNeural when Hindi audio is detected."""
+        if language and str(language).lower().startswith("hi"):
+            return cls.DEFAULT_VOICES["hi_male"]
+        return cls.DEFAULT_VOICES.get(requested_voice, requested_voice or cls.DEFAULT_VOICES["en_male_deep"])
+
     async def _generate_audio_async(self, text: str, output_path: str, voice: str, rate: str, pitch: str):
         communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
         await communicate.save(output_path)

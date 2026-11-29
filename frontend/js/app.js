@@ -43,6 +43,7 @@ async function startGeneration() {
   }
 
   const clipsCount = parseInt(document.getElementById("clips-count").value, 10);
+  const audioLanguage = document.getElementById("clip-audio-lang")?.value || "hi";
   const speedFactor = parseFloat((document.getElementById("speed-factor") || document.getElementById("speed-select")).value);
   const subtitleTheme = (document.getElementById("subtitle-color") || document.getElementById("subtitle-theme")).value;
   const enableVo = document.getElementById("enable-vo").checked;
@@ -63,6 +64,7 @@ async function startGeneration() {
       body: JSON.stringify({
         url: url,
         max_clips: clipsCount,
+        audio_language: audioLanguage,
         enable_voiceover: enableVo,
         speed_factor: speedFactor,
         subtitle_color: subtitleTheme,

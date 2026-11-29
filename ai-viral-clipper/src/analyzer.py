@@ -47,18 +47,19 @@ class AudioTranscriber:
         logger.info(f"Loading faster-whisper model '{model_size}' on device: {device} ({compute_type})...")
         self.model = WhisperModel(model_size, device=device, compute_type=compute_type)
 
-    def transcribe(self, audio_path: str, video_id: str) -> Dict[str, Any]:
+    def transcribe(self, audio_path: str, video_id: str, language_hint: Optional[str] = None) -> Dict[str, Any]:
         """
         Transcribes the audio file and extracts word-level timestamps.
-        Saves structured transcript to temp directory.
+        Saves structured transcript to temp directory (separate cache for Hindi vs English).
         """
-        transcript_file = os.path.join(self.temp_dir, f"{video_id}_transcript.json")
+        lang_suffix = "_hi" if language_hint == "hi" else ""
+        transcript_file = os.path.join(self.temp_dir, f"{video_id}{lang_suffix}_transcript.json")
         if os.path.exists(transcript_file):
             logger.info(f"Existing transcript found at: {transcript_file}")
             with open(transcript_file, "r", encoding="utf-8") as f:
                 return json.load(f)
 
-        logger.info(f"Starting audio transcription for: {audio_path}")
+        logger.info(f"Starting audio transcription for: {audio_path} (hint={language_hint})")
         
         has_onnx = False
         try:
@@ -72,6 +73,8 @@ class AudioTranscriber:
             "word_timestamps": True,
             "vad_filter": has_onnx,
         }
+        if language_hint == "hi":
+            transcribe_kwargs["language"] = "hi"
         if has_onnx:
             transcribe_kwargs["vad_parameters"] = dict(min_silence_duration_ms=500)
 
@@ -98,11 +101,24 @@ class AudioTranscriber:
                         "probability": round(word.probability, 2)
                     })
 
+        joined_text = " ".join(full_text)
+        if info.language in ("hi", "ur", "pa", "mr") or language_hint == "hi":
+            try:
+                from src.caption_utils import convert_words_to_hinglish
+                words_data, joined_text = convert_words_to_hinglish(
+                    words_data,
+                    detected_lang=info.language or "hi",
+                    full_text=joined_text,
+                    force_hinglish=True
+                )
+            except Exception as e:
+                logger.warning(f"Hinglish conversion notice: {e}")
+
         transcript_result = {
             "video_id": video_id,
-            "language": info.language,
+            "language": "hi" if (info.language == "hi" or language_hint == "hi") else info.language,
             "duration": round(info.duration, 2),
-            "full_text": " ".join(full_text),
+            "full_text": joined_text,
             "words": words_data
         }
 
@@ -130,13 +146,16 @@ class ViralMomentsAnalyzer:
         
         logger.info(f"ViralMomentsAnalyzer loaded with {len(self.api_keys)} Gemini API key(s) for auto-failover.")
 
-    def analyze_viral_moments(self, transcript_data: Dict[str, Any], max_clips: int = 10) -> List[Dict[str, Any]]:
+    def analyze_viral_moments(self, transcript_data: Dict[str, Any], max_clips: int = 10, audio_language: str = "auto") -> List[Dict[str, Any]]:
         """
         Analyzes the transcript with Gemini to identify high-retention viral moments (30-60s),
         hooks, titles, original voiceover scripts, and tags.
         """
         video_id = transcript_data.get("video_id", "clip")
-        output_file = os.path.join(self.temp_dir, f"{video_id}_viral_clips.json")
+        detected_lang = str(transcript_data.get("language", "en")).lower()
+        is_hindi = (str(audio_language).lower().startswith("hi")) or (detected_lang in ("hi", "ur", "pa", "mr"))
+        lang_suffix = "_hi" if is_hindi else ""
+        output_file = os.path.join(self.temp_dir, f"{video_id}{lang_suffix}_viral_clips.json")
 
         if os.path.exists(output_file):
             try:
@@ -162,11 +181,19 @@ class ViralMomentsAnalyzer:
                 compact_transcript.append(f"[{chunk[0]['start']}s - {chunk[-1]['end']}s]: " + " ".join(w["word"] for w in chunk))
         transcript_sample = "\n".join(compact_transcript)
 
+        hindi_instruction = ""
+        if is_hindi:
+            hindi_instruction = (
+                "\nCRITICAL LANGUAGE INSTRUCTION (HINDI AUDIO DETECTED):\n"
+                "- Generate `captions` (and `title`/`description`) in crisp, readable HINGLISH (Hindi written in English/Roman letters ONLY, NO Devanagari script so FFmpeg fonts never break!).\n"
+                "- Generate `voiceover_intro` in natural, punchy Hindi/Hinglish (for `hi-IN-MadhurNeural` TTS, e.g. 'Wait! Is video ke end mein jo hua woh dekh kar aapke hosh udd jayenge!').\n"
+            )
+
         prompt = f"""
 You are a world-class YouTube Shorts & TikTok viral content strategist.
 Analyze the following timestamped video transcript (Total Duration: {duration} seconds / {int(duration // 60)} minutes).
 Identify exactly {max_clips} distinct, high-retention viral moments distributed across the entire video (beginning, middle challenges, major plot twists, and climax).
-
+{hindi_instruction}
 Each clip should ideally be between 25 and 60 seconds long with a strong emotional hook, shocking reveal, intense challenge, high financial stakes, or high-value insight.
 
 For each of the {max_clips} clips, provide:
@@ -178,7 +205,8 @@ For each of the {max_clips} clips, provide:
 6. `title`: Catchy, click-worthy YouTube Short title (with emojis, under 60 chars).
 7. `description`: High-converting description with CTA and relevant hashtags.
 8. `tags`: List of 5-8 SEO tags (e.g. ["#Shorts", "#Viral", ...]).
-9. `voiceover_intro`: A punchy 3-5 second introductory hook script to be spoken before or during the clip start (for monetization originality).
+9. `captions`: Punchy Hinglish/English summary caption for the clip (Roman script only).
+10. `voiceover_intro`: A punchy 3-5 second introductory hook script to be spoken before or during the clip start (in Hindi/Hinglish if Hindi audio, else English).
 
 Video Transcript:
 {transcript_sample}

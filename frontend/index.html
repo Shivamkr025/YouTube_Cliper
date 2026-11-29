@@ -118,7 +118,18 @@
           </div>
 
           <!-- Clipper Options Grid -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800/90 space-y-2">
+              <div class="flex justify-between items-center text-xs font-semibold">
+                <span class="text-zinc-300">Audio Track</span>
+                <span class="text-emerald-400 font-bold">Multi-Lang</span>
+              </div>
+              <select id="clip-audio-lang" class="w-full bg-[#09090B] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500">
+                <option value="hi" selected>Hindi (Auto-Dub / Orig)</option>
+                <option value="en">English / Original</option>
+              </select>
+            </div>
+
             <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800/90 space-y-2.5">
               <div class="flex justify-between items-center text-xs font-semibold">
                 <span class="text-zinc-300">Clips to Extract</span>

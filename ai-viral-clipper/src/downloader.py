@@ -157,29 +157,38 @@ class YouTubeDownloader:
             raise ValueError(f"Invalid YouTube URL: Video '{clean_url}' exist nahi karti ya YouTube ne block ki hai. Kripya valid YouTube link use karein ya settings mein cookies.txt upload karein.")
         raise last_err if last_err else RuntimeError("Failed to extract video info")
 
-    def download(self, url: str) -> Dict[str, str]:
+    def download(self, url: str, audio_language: str = "en") -> Dict[str, str]:
         """
-        Downloads the video in 1080p/best format and extracts 16kHz mono audio.
-        Returns paths to both the video and the extracted audio.
+        Downloads the video in 1080p/720p best format with dynamic language audio track
+        (e.g. 'hi' for Hindi dubbed tracks on MrBeast, or 'en' for English/original)
+        and extracts 16kHz mono WAV + MP3 audio.
         """
         url = self.clean_youtube_url(url)
-        logger.info(f"Extracting video information from: {url}")
+        lang_tag = "hi" if str(audio_language).lower().startswith("hi") else "en"
+        logger.info(f"Extracting video information from: {url} (Audio Language: {lang_tag})")
         info = self.get_video_info(url)
         video_id = info["id"]
         safe_title = self.sanitize_filename(info["title"] or video_id)
-        
-        video_output_template = os.path.join(self.raw_videos_dir, f"{safe_title}_{video_id}.%(ext)s")
-        audio_output_path = os.path.join(self.temp_dir, f"{video_id}_audio.wav")
-        actual_video_path = os.path.join(self.raw_videos_dir, f"{safe_title}_{video_id}.mp4")
+        lang_suffix = "_hi" if lang_tag == "hi" else ""
+
+        video_output_template = os.path.join(self.raw_videos_dir, f"{safe_title}_{video_id}{lang_suffix}.%(ext)s")
+        audio_output_path = os.path.join(self.temp_dir, f"{video_id}{lang_suffix}_audio.wav")
+        audio_mp3_path = os.path.join(self.temp_dir, f"{video_id}{lang_suffix}_audio.mp3")
+        actual_video_path = os.path.join(self.raw_videos_dir, f"{safe_title}_{video_id}{lang_suffix}.mp4")
 
         # ffmpeg_location for yt-dlp must be a DIRECTORY, not a file path
         ffmpeg_dir = os.path.dirname(self.ffmpeg_path) if os.path.isfile(self.ffmpeg_path) else self.ffmpeg_path
 
-        # Check if already downloaded and verify it is high definition (>= 720p)
+        # Check if already downloaded for this language and verify it is high definition (>= 720p)
+        def _matches_lang(fname: str) -> bool:
+            if lang_tag == "hi":
+                return f"{video_id}_hi." in fname
+            return (video_id in fname) and (f"{video_id}_hi." not in fname)
+
         existing_videos = [
             os.path.join(self.raw_videos_dir, f)
             for f in os.listdir(self.raw_videos_dir)
-            if video_id in f and not f.endswith(".part") and os.path.getsize(os.path.join(self.raw_videos_dir, f)) > 1000000
+            if _matches_lang(f) and not f.endswith(".part") and os.path.getsize(os.path.join(self.raw_videos_dir, f)) > 1000000
         ]
         
         is_hd = False
@@ -193,21 +202,36 @@ class YouTubeDownloader:
                 if min(w, h) >= 720:
                     is_hd = True
                 else:
-                    logger.warning(f"Cached video '{existing_videos[0]}' is low resolution ({w}x{h} < 720p). Overwriting with fresh Full HD 1080p stream...")
+                    logger.warning(f"Cached video '{existing_videos[0]}' is low resolution ({w}x{h} < 720p). Overwriting with fresh HD stream...")
             except Exception:
                 is_hd = True
         
         if existing_videos and is_hd and os.path.exists(audio_output_path):
-            logger.info(f"Existing Full HD video and audio found for {video_id}! Skipping download.")
+            logger.info(f"Existing HD video and audio found for {video_id} ({lang_tag})! Skipping download.")
             return {
                 "video_id": video_id,
                 "title": info["title"],
                 "video_path": existing_videos[0],
                 "audio_path": audio_output_path,
+                "audio_mp3_path": audio_mp3_path if os.path.exists(audio_mp3_path) else audio_output_path,
+                "audio_language": lang_tag,
                 "duration": info["duration"]
             }
 
-        # 1. Download Video (Crisp 1080p Full HD / Best Quality)
+        if lang_tag == "hi":
+            format_str = (
+                "bestvideo[height<=720][ext=mp4]+bestaudio[language^=hi]/"
+                "bestvideo[height<=1080][ext=mp4]+bestaudio[language^=hi]/"
+                "bestvideo[height<=720][ext=mp4]+bestaudio/"
+                "best[height<=720]"
+            )
+        else:
+            format_str = (
+                "bestvideo[height<=1080][ext=mp4]+bestaudio[language^=en]/"
+                "bestvideo[height<=1080]+bestaudio/bestvideo+bestaudio/best"
+            )
+
+        # 1. Download Video (with language-prioritized audio track)
         if not existing_videos or not is_hd:
             download_strategies = [
                 {"name": "Default with cookies", "use_browser_cookies": True, "clients": ["mweb", "android", "web"]},
@@ -230,7 +254,7 @@ class YouTubeDownloader:
                     }
                 }
                 ydl_opts_video.update({
-                    "format": "bestvideo[height<=1080]+bestaudio/bestvideo+bestaudio/best",
+                    "format": format_str,
                     "outtmpl": video_output_template,
                     "merge_output_format": "mp4",
                     "ffmpeg_location": ffmpeg_dir,
@@ -255,11 +279,12 @@ class YouTubeDownloader:
                 raise last_dl_err if last_dl_err else RuntimeError("Download failed across all strategies")
 
         if not os.path.exists(actual_video_path):
-            candidates = [os.path.join(self.raw_videos_dir, f) for f in os.listdir(self.raw_videos_dir) if video_id in f and not f.endswith(".part")]
+            candidates = [os.path.join(self.raw_videos_dir, f) for f in os.listdir(self.raw_videos_dir) if _matches_lang(f) and not f.endswith(".part")]
             if candidates:
                 actual_video_path = candidates[0]
 
-        # 2. Extract 16kHz mono audio from downloaded video locally using FFmpeg (instant & saves downloading twice!)
+        # 2. Extract 16kHz mono WAV (for Whisper) + MP3 (for Gemini/analysis) directly from downloaded video
+        import subprocess
         if not os.path.exists(audio_output_path):
             logger.info("Extracting 16kHz mono audio directly from video using FFmpeg...")
             extract_cmd = [
@@ -268,8 +293,16 @@ class YouTubeDownloader:
                 "-vn", "-ar", "16000", "-ac", "1",
                 audio_output_path
             ]
-            import subprocess
             subprocess.run(extract_cmd, check=True, capture_output=True)
+
+        if not os.path.exists(audio_mp3_path):
+            try:
+                subprocess.run([
+                    self.ffmpeg_path, "-y", "-i", actual_video_path,
+                    "-vn", "-acodec", "libmp3lame", "-q:a", "4", audio_mp3_path
+                ], check=True, capture_output=True)
+            except Exception as e:
+                logger.warning(f"MP3 extraction notice: {e}")
 
         logger.info(f"Video saved at: {actual_video_path}")
         logger.info(f"Audio saved at: {audio_output_path}")
@@ -279,6 +312,8 @@ class YouTubeDownloader:
             "title": info["title"],
             "video_path": actual_video_path,
             "audio_path": audio_output_path,
+            "audio_mp3_path": audio_mp3_path if os.path.exists(audio_mp3_path) else audio_output_path,
+            "audio_language": lang_tag,
             "duration": info["duration"]
         }
 

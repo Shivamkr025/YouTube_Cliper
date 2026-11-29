@@ -66,9 +66,11 @@ def background_video_worker(req: Dict[str, Any]):
     pipeline_state["message"] = "Downloading YouTube video & extracting audio..."
 
     try:
-        # Step 1: Downloader
+        # Step 1: Downloader (supports dynamic Hindi dubbed or English/original audio)
+        audio_language = req.get("audio_language", "en")
+        pipeline_state["message"] = f"Downloading YouTube video ({'Hindi Audio' if audio_language == 'hi' else 'English/Original Audio'})..."
         downloader = YouTubeDownloader()
-        dl_data = downloader.download(req["url"])
+        dl_data = downloader.download(req["url"], audio_language=audio_language)
         video_id = dl_data["video_id"]
         video_path = dl_data["video_path"]
         audio_path = dl_data["audio_path"]
@@ -81,7 +83,11 @@ def background_video_worker(req: Dict[str, Any]):
         default_whisper = "tiny" if os.getenv("RENDER") else "base"
         whisper_model = req.get("whisper_model", default_whisper)
         transcriber = AudioTranscriber(model_size=whisper_model)
-        transcript_data = transcriber.transcribe(audio_path, video_id)
+        transcript_data = transcriber.transcribe(
+            audio_path,
+            video_id,
+            language_hint=("hi" if audio_language == "hi" else None)
+        )
         del transcriber
         gc.collect()
 
@@ -91,7 +97,11 @@ def background_video_worker(req: Dict[str, Any]):
         # Step 3: Viral Moments
         max_clips = int(req.get("max_clips", 10))
         analyzer = ViralMomentsAnalyzer()
-        viral_clips = analyzer.analyze_viral_moments(transcript_data, max_clips=max_clips)
+        viral_clips = analyzer.analyze_viral_moments(
+            transcript_data,
+            max_clips=max_clips,
+            audio_language=audio_language
+        )
 
         if not viral_clips:
             raise RuntimeError("Gemini failed to identify viral moments.")
@@ -104,9 +114,12 @@ def background_video_worker(req: Dict[str, Any]):
         speed_factor = float(req.get("speed_factor", 1.0))
         subtitle_color = str(req.get("subtitle_color", "yellow"))
         bgm_volume = float(req.get("bgm_volume", 0.12))
+        detected_lang = transcript_data.get("language", audio_language)
+        vo_voice = VoiceoverGenerator.select_voice_for_language(detected_lang, req.get("tts_voice"))
 
         voice_gen = VoiceoverGenerator() if enable_vo else None
         editor = VideoEditor()
+        lang_tag = "_hi" if (audio_language == "hi" or str(detected_lang).startswith("hi")) else ""
 
         for idx, clip in enumerate(viral_clips, 1):
             clip_id = clip.get("clip_id", idx)
@@ -115,7 +128,7 @@ def background_video_worker(req: Dict[str, Any]):
 
             if enable_vo and vo_script:
                 try:
-                    vo_path = voice_gen.generate_voiceover(vo_script, f"vo_{video_id}_{clip_id}.mp3")
+                    vo_path = voice_gen.generate_voiceover(vo_script, f"vo_{video_id}{lang_tag}_{clip_id}.mp3", voice=vo_voice)
                 except Exception as e:
                     logger.warning(f"Voiceover skip: {e}")
 
@@ -124,7 +137,7 @@ def background_video_worker(req: Dict[str, Any]):
                 clip_data=clip,
                 words_data=transcript_data.get("words", []),
                 voiceover_path=vo_path,
-                output_filename=f"short_{video_id}_clip_{clip_id}.mp4",
+                output_filename=f"short_{video_id}{lang_tag}_clip_{clip_id}.mp4",
                 speed_factor=speed_factor,
                 color_theme=subtitle_color,
                 bgm_volume=bgm_volume
