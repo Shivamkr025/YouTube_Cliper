@@ -238,3 +238,137 @@ def convert_words_to_hinglish(
 
     new_full_text = " ".join(w["word"] for w in converted_words).strip()
     return converted_words, new_full_text
+
+
+def transcribe_audio_with_gemini(
+    audio_path: str,
+    language_hint: Optional[str] = None
+) -> Dict[str, Any]:
+    """
+    Pure-Python Gemini Audio Transcription Fallback when faster-whisper / ctranslate2
+    is blocked by Windows Smart App Control (SAC).
+    Splits audio into compact MP3 chunks and uses Gemini REST API for word-level timing.
+    """
+    import base64
+    import wave
+    import subprocess
+    import tempfile
+    import imageio_ffmpeg
+
+    api_key = os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GEMINI_API_KEY_BACKUP", "").strip()
+    if not api_key:
+        raise RuntimeError(
+            "faster-whisper is blocked by Windows Application Control and no GEMINI_API_KEY is set for cloud transcription."
+        )
+
+    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+    # Measure duration via FFmpeg/wave
+    total_dur = 0.0
+    if audio_path.lower().endswith(".wav") and os.path.exists(audio_path):
+        try:
+            with wave.open(audio_path, "rb") as wf:
+                total_dur = wf.getnframes() / float(wf.getframerate() or 16000)
+        except Exception:
+            total_dur = 0.0
+    if total_dur <= 0:
+        # Probe duration via ffmpeg stderr
+        probe = subprocess.run([ffmpeg_exe, "-i", audio_path], capture_output=True, text=True)
+        m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", probe.stderr or "")
+        if m:
+            total_dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+        else:
+            total_dur = 60.0
+
+    chunk_len = 90.0  # 90s MP3 chunks (~700KB each)
+    all_words: List[Dict[str, Any]] = []
+    all_texts: List[str] = []
+    detected_lang = "hi" if language_hint == "hi" else "en"
+
+    lang_rule = (
+        "Audio is in Hindi/Hinglish. Write ALL spoken words in clean HINGLISH (Romanized Hindi using English letters ONLY, NO Devanagari)."
+        if language_hint == "hi"
+        else "If spoken in Hindi/Urdu, write in clean HINGLISH (Romanized Hindi using English letters ONLY). Otherwise transcribe in English."
+    )
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        offset = 0.0
+        chunk_idx = 0
+        while offset < total_dur:
+            dur = min(chunk_len, total_dur - offset)
+            if dur < 0.4:
+                break
+            chunk_mp3 = os.path.join(tmpdir, f"chunk_{chunk_idx}.mp3")
+            subprocess.run([
+                ffmpeg_exe, "-y", "-ss", str(offset), "-t", str(dur),
+                "-i", audio_path, "-vn", "-ar", "16000", "-ac", "1", "-b:a", "48k", chunk_mp3
+            ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+
+            with open(chunk_mp3, "rb") as af:
+                b64_data = base64.b64encode(af.read()).decode("ascii")
+
+            prompt = (
+                f"Transcribe this {dur:.1f}s audio clip accurately.\n"
+                f"{lang_rule}\n"
+                f"Return ONLY valid JSON object with keys:\n"
+                f"- 'language': 'hi' or 'en'\n"
+                f"- 'segments': array of objects with 'start' (float sec 0..{dur:.1f}), 'end' (float sec), 'text' (spoken phrase)\n"
+                f"Be accurate with timing."
+            )
+
+            parsed = None
+            for model_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+                    resp = requests.post(
+                        url,
+                        headers={"Content-Type": "application/json"},
+                        json={
+                            "contents": [{
+                                "parts": [
+                                    {"text": prompt},
+                                    {"inline_data": {"mime_type": "audio/mp3", "data": b64_data}}
+                                ]
+                            }]
+                        },
+                        timeout=45
+                    )
+                    if resp.status_code == 200:
+                        raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                        if "```json" in raw:
+                            raw = raw.split("```json")[1].split("```")[0].strip()
+                        elif "```" in raw:
+                            raw = raw.split("```")[1].split("```")[0].strip()
+                        parsed = json.loads(raw)
+                        break
+                except Exception as e:
+                    logger.warning(f"Gemini audio transcribe failed on {model_name}: {e}")
+
+            if parsed and isinstance(parsed, dict):
+                if parsed.get("language"):
+                    detected_lang = parsed["language"]
+                for seg in parsed.get("segments", []):
+                    seg_txt = str(seg.get("text", "")).strip()
+                    if not seg_txt:
+                        continue
+                    all_texts.append(seg_txt)
+                    s_t = max(0.0, float(seg.get("start", 0.0))) + offset
+                    e_t = max(s_t + 0.2, float(seg.get("end", s_t + 1.0)) + offset)
+                    toks = seg_txt.split()
+                    step = (e_t - s_t) / max(1, len(toks))
+                    for ti, tok in enumerate(toks):
+                        all_words.append({
+                            "word": tok,
+                            "start": round(s_t + ti * step, 2),
+                            "end": round(s_t + (ti + 1) * step, 2),
+                            "probability": 0.95
+                        })
+
+            offset += chunk_len
+            chunk_idx += 1
+
+    return {
+        "language": "hi" if (language_hint == "hi" or detected_lang == "hi") else detected_lang,
+        "duration": round(total_dur, 2),
+        "full_text": " ".join(all_texts).strip(),
+        "words": all_words
+    }

@@ -17,8 +17,10 @@ def _safe_av_open(*args, **kwargs):
     return _orig_av_open(*args, **kwargs)
 av.open = _safe_av_open
 
-from faster_whisper import WhisperModel
 import requests
+
+# Lazy-loaded faster-whisper to prevent Windows Smart App Control crashes at server boot
+WhisperModel = None
 
 try:
     from google import genai
@@ -35,17 +37,21 @@ class AudioTranscriber:
     def __init__(self, model_size: str = "base", temp_dir: str = "workspace/temp"):
         self.temp_dir = os.path.abspath(temp_dir)
         os.makedirs(self.temp_dir, exist_ok=True)
-        
-        # Auto-detect device
+        self.model = None
+
         try:
-            import torch
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-        except ImportError:
-            device = "cpu"
-            
-        compute_type = "float16" if device == "cuda" else "int8"
-        logger.info(f"Loading faster-whisper model '{model_size}' on device: {device} ({compute_type})...")
-        self.model = WhisperModel(model_size, device=device, compute_type=compute_type)
+            from faster_whisper import WhisperModel as _WM
+            try:
+                import torch
+                device = "cuda" if torch.cuda.is_available() else "cpu"
+            except ImportError:
+                device = "cpu"
+            compute_type = "float16" if device == "cuda" else "int8"
+            logger.info(f"Loading faster-whisper model '{model_size}' on device: {device} ({compute_type})...")
+            self.model = _WM(model_size, device=device, compute_type=compute_type)
+        except (ImportError, OSError) as e:
+            logger.warning(f"faster-whisper/ctranslate2 unavailable ({e}). Will use Gemini Audio Transcription fallback!")
+            self.model = None
 
     def transcribe(self, audio_path: str, video_id: str, language_hint: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -60,7 +66,21 @@ class AudioTranscriber:
                 return json.load(f)
 
         logger.info(f"Starting audio transcription for: {audio_path} (hint={language_hint})")
-        
+
+        if self.model is None:
+            from src.caption_utils import transcribe_audio_with_gemini
+            g_res = transcribe_audio_with_gemini(audio_path, language_hint=language_hint)
+            transcript_result = {
+                "video_id": video_id,
+                "language": g_res["language"],
+                "duration": g_res["duration"],
+                "full_text": g_res["full_text"],
+                "words": g_res["words"]
+            }
+            with open(transcript_file, "w", encoding="utf-8") as f:
+                json.dump(transcript_result, f, indent=2, ensure_ascii=False)
+            return transcript_result
+
         has_onnx = False
         try:
             import onnxruntime

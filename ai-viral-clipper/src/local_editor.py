@@ -24,10 +24,9 @@ from typing import Dict, Any, List, Optional, Callable
 import numpy as np
 import cv2
 import imageio_ffmpeg
-from faster_whisper import WhisperModel
 from src.voice_gen import VoiceoverGenerator
 from src.element_library import ElementLibrary
-from src.caption_utils import detect_existing_captions, convert_words_to_hinglish
+from src.caption_utils import detect_existing_captions, convert_words_to_hinglish, transcribe_audio_with_gemini
 
 logger = logging.getLogger(__name__)
 
@@ -125,33 +124,44 @@ class LocalVideoEditor:
         ]
         subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
-        model = WhisperModel(model_size, device="cpu", compute_type="int8")
-        segments, info = model.transcribe(wav_path, word_timestamps=True)
+        try:
+            from faster_whisper import WhisperModel
+            model = WhisperModel(model_size, device="cpu", compute_type="int8")
+            segments, info = model.transcribe(wav_path, word_timestamps=True)
 
-        words = []
-        full_text_parts = []
-        for seg in segments:
-            full_text_parts.append(seg.text.strip())
-            if seg.words:
-                for w in seg.words:
-                    clean_w = w.word.strip()
-                    if clean_w:
-                        words.append({
-                            "word": clean_w,
-                            "start": float(w.start),
-                            "end": float(w.end)
-                        })
+            words = []
+            full_text_parts = []
+            for seg in segments:
+                full_text_parts.append(seg.text.strip())
+                if seg.words:
+                    for w in seg.words:
+                        clean_w = w.word.strip()
+                        if clean_w:
+                            words.append({
+                                "word": clean_w,
+                                "start": float(w.start),
+                                "end": float(w.end)
+                            })
 
-        lang = info.language
-        del model
-        gc.collect()
+            lang = info.language
+            del model
+            gc.collect()
 
-        return {
-            "language": lang,
-            "text": " ".join(full_text_parts).strip(),
-            "words": words,
-            "wav_path": wav_path
-        }
+            return {
+                "language": lang,
+                "text": " ".join(full_text_parts).strip(),
+                "words": words,
+                "wav_path": wav_path
+            }
+        except (ImportError, OSError) as e:
+            logger.warning(f"faster-whisper blocked/unavailable ({e}); falling back to Gemini Audio Transcription.")
+            g_res = transcribe_audio_with_gemini(wav_path)
+            return {
+                "language": g_res["language"],
+                "text": g_res["full_text"],
+                "words": g_res["words"],
+                "wav_path": wav_path
+            }
 
     def detect_beat_peaks(self, wav_path: str, max_peaks: int = 8) -> List[float]:
         """Pure-NumPy audio energy peak detection (100% Smart App Control safe)."""
