@@ -28,6 +28,7 @@ from src.uploader import YouTubeUploader, SCOPES as YT_SCOPES
 from src.fb_uploader import FacebookReelsUploader
 from src.channel_manager import ChannelManager
 from src.local_editor import LocalVideoEditor
+from src.channel_analyzer import ChannelHealthAnalyzer
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -879,6 +880,23 @@ async def upload_and_render_local_video(request):
     return JSONResponse({"status": "started", "message": "Raw video uploaded! AI Editor started."})
 
 
+async def analyze_channel_health_endpoint(request):
+    try:
+        req_data = await request.json()
+    except Exception:
+        return JSONResponse({"detail": "Invalid JSON body"}, status_code=400)
+    channel_url = (req_data.get("channel_url") or "").strip()
+    if not channel_url:
+        return JSONResponse({"detail": "Please paste a YouTube channel URL!"}, status_code=400)
+    try:
+        analyzer = ChannelHealthAnalyzer()
+        result = analyzer.analyze_channel_health(channel_url)
+        return JSONResponse(result)
+    except Exception as e:
+        logger.error(f"Channel health analysis error: {e}", exc_info=True)
+        return JSONResponse({"detail": str(e)}, status_code=400)
+
+
 # Routes Assembly
 routes = [
     Route("/", endpoint=serve_index, methods=["GET"]),
@@ -903,6 +921,7 @@ routes = [
     Route("/api/youtube/upload", endpoint=upload_to_youtube, methods=["POST"]),
     Route("/api/youtube/schedule-batch", endpoint=batch_schedule_youtube, methods=["POST"]),
     Route("/api/youtube/optimize-niche", endpoint=optimize_niche, methods=["POST"]),
+    Route("/api/channel/analyze", endpoint=analyze_channel_health_endpoint, methods=["POST"]),
     Route("/api/youtube/upload-secret", endpoint=upload_client_secret, methods=["POST"]),
     Route("/api/youtube/upload-token", endpoint=upload_youtube_token, methods=["POST"]),
     Route("/api/editor/status", endpoint=get_editor_status, methods=["GET"]),

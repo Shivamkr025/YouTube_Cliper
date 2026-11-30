@@ -87,13 +87,18 @@ async function startGeneration() {
   }
 }
 
+let lastPollStateKey = "";
 function pollStatus() {
   if (currentPollingInterval) clearInterval(currentPollingInterval);
+  lastPollStateKey = "";
 
   currentPollingInterval = setInterval(async () => {
     try {
       const res = await fetch(API_BASE + "/api/status");
       const data = await res.json();
+      const stateKey = `${data.status}|${data.progress}|${data.message}`;
+      if (stateKey === lastPollStateKey) return;
+      lastPollStateKey = stateKey;
 
       if (data.status === "processing") {
         updateProgress(data.progress || 20, data.message || "Processing video...");
@@ -103,7 +108,7 @@ function pollStatus() {
         setTimeout(() => {
           resetGenerateButton();
           loadRenderedClips();
-        }, 1500);
+        }, 1200);
       } else if (data.status === "error") {
         clearInterval(currentPollingInterval);
         let rawMsg = data.message || "Unknown error";
@@ -1181,19 +1186,127 @@ function closeVideoModal() {
 function switchStudioTab(tab) {
   const clipperTab = document.getElementById("studio-tab-clipper");
   const editorTab = document.getElementById("studio-tab-editor");
+  const healthTab = document.getElementById("studio-tab-health");
   const btnClipper = document.getElementById("tab-btn-clipper");
   const btnEditor = document.getElementById("tab-btn-editor");
+  const btnHealth = document.getElementById("tab-btn-health");
+
+  const inactiveCls = "px-4 py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center space-x-2";
+  clipperTab?.classList.add("hidden");
+  editorTab?.classList.add("hidden");
+  healthTab?.classList.add("hidden");
+  if (btnClipper) btnClipper.className = inactiveCls;
+  if (btnEditor) btnEditor.className = inactiveCls;
+  if (btnHealth) btnHealth.className = inactiveCls;
 
   if (tab === "editor") {
-    clipperTab?.classList.add("hidden");
     editorTab?.classList.remove("hidden");
     if (btnEditor) btnEditor.className = "px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md transition flex items-center space-x-2";
-    if (btnClipper) btnClipper.className = "px-4 py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center space-x-2";
+  } else if (tab === "health") {
+    healthTab?.classList.remove("hidden");
+    if (btnHealth) btnHealth.className = "px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md transition flex items-center space-x-2";
   } else {
-    editorTab?.classList.add("hidden");
     clipperTab?.classList.remove("hidden");
     if (btnClipper) btnClipper.className = "px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-md transition flex items-center space-x-2";
-    if (btnEditor) btnEditor.className = "px-4 py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center space-x-2";
+  }
+}
+
+async function analyzeChannelHealth() {
+  const url = (document.getElementById("channel-health-url")?.value || "").trim();
+  if (!url) {
+    alert("Kripya kisi YouTube channel ka link paste karein!");
+    return;
+  }
+  const btn = document.getElementById("btn-analyze-channel");
+  const box = document.getElementById("channel-health-result");
+  btn.disabled = true;
+  btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>Analyzing Real Data...</span>`;
+  lucide.createIcons();
+
+  try {
+    const res = await fetch(API_BASE + "/api/channel/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ channel_url: url })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Channel Analysis Error: " + (data.detail || "Failed to fetch channel"));
+      return;
+    }
+
+    const m = data.metrics;
+    const c = data.coaching;
+    const scoreColor = c.health_score >= 75 ? "text-emerald-400" : (c.health_score >= 55 ? "text-amber-400" : "text-rose-400");
+
+    box.classList.remove("hidden");
+    box.innerHTML = `
+      <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p class="text-xs text-zinc-400 font-semibold">Channel Analyzed (Real Live Data)</p>
+          <h3 class="text-base font-extrabold text-white">${m.channel_name}</h3>
+          <p class="text-[11px] text-zinc-400 mt-0.5">${m.videos_analyzed} real videos checked • ${m.long_count} Longs • ${m.shorts_count} Shorts</p>
+        </div>
+        <div class="text-right">
+          <p class="text-[11px] text-zinc-400 font-semibold">Channel Health Score</p>
+          <p class="text-2xl font-black ${scoreColor}">${c.health_score}/100 <span class="text-xs font-bold">(${c.health_grade})</span></p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <div class="p-3 rounded-2xl bg-[#18181E] border border-zinc-800">
+          <p class="text-[10px] text-zinc-400 font-semibold">Avg Views</p>
+          <p class="text-sm font-extrabold text-white mt-0.5">${Number(m.avg_views).toLocaleString()}</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-[#18181E] border border-zinc-800">
+          <p class="text-[10px] text-zinc-400 font-semibold">Highest Views</p>
+          <p class="text-sm font-extrabold text-emerald-400 mt-0.5">${Number(m.max_views).toLocaleString()}</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-[#18181E] border border-zinc-800">
+          <p class="text-[10px] text-zinc-400 font-semibold">Lowest Views</p>
+          <p class="text-sm font-extrabold text-rose-400 mt-0.5">${Number(m.min_views).toLocaleString()}</p>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2 text-xs">
+        <p class="font-bold text-white">AI Diagnosis</p>
+        <p class="text-zinc-300 leading-relaxed">${c.summary}</p>
+        <p class="text-[11px] text-emerald-400 font-semibold pt-1">Recommended Schedule: ${c.recommended_schedule}</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2">
+          <p class="font-bold text-amber-400">How to Improve</p>
+          <ul class="space-y-1.5 text-zinc-300 list-disc pl-4">
+            ${(c.improvements || []).map(i => `<li>${i}</li>`).join("")}
+          </ul>
+        </div>
+        <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2">
+          <p class="font-bold text-emerald-400">Best Content for This Channel</p>
+          <ul class="space-y-1.5 text-zinc-300 list-disc pl-4">
+            ${(c.best_content_ideas || []).map(i => `<li>${i}</li>`).join("")}
+          </ul>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2 text-xs">
+        <p class="font-bold text-white">Top Performing Videos (Real Counts)</p>
+        <div class="space-y-1.5">
+          ${(m.top_videos || []).map(v => `
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-zinc-800/60 last:border-0">
+              <span class="text-zinc-200 truncate">${v.title}</span>
+              <span class="text-emerald-400 font-bold shrink-0">${Number(v.view_count).toLocaleString()} views</span>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    alert("Channel Health Error: " + e);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<i data-lucide="activity" class="w-4 h-4"></i><span>Analyze Channel Health</span>`;
+    lucide.createIcons();
   }
 }
 

@@ -31,13 +31,8 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-@keyframes pulse-slow {
-  0%, 100% { opacity: 0.12; transform: scale(1); }
-  50% { opacity: 0.22; transform: scale(1.04); }
-}
-
 .animate-pulse-slow {
-  animation: pulse-slow 9s infinite ease-in-out;
+  opacity: 0.14;
 }
 
 /* Sleek scrollbar */

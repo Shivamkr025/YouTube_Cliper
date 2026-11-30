@@ -1,5 +1,17 @@
 {
   "python.analysis.extraPaths": [
     "./ai-viral-clipper"
+  ],
+  "liveServer.settings.ignoreFiles": [
+    "**/workspace/**",
+    "**/channels/**",
+    "**/*.mp4",
+    "**/*.mp3",
+    "**/*.wav",
+    "**/*.ass",
+    "**/*.json",
+    "**/*.jpg",
+    "**/*.png",
+    "**/__pycache__/**"
   ]
 }

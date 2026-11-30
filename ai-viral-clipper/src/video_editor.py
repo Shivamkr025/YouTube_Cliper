@@ -57,7 +57,7 @@ class VideoEditor:
     # =========================================================================
     # 1. Face Detection & Smooth Auto-Crop
     # =========================================================================
-    def calculate_face_centers(self, video_path: str, start_time: float, end_time: float, sample_count: int = 15) -> List[float]:
+    def calculate_face_centers(self, video_path: str, start_time: float, end_time: float, sample_count: int = 8) -> List[float]:
         """
         Fast & accurate: Samples 15 key points across the clip to detect face X-coordinates.
         Avoids decoding thousands of frames sequentially for 10x faster processing.
@@ -108,11 +108,12 @@ class VideoEditor:
         clip_end: float,
         output_ass_path: str,
         speed_factor: float = 1.0,
-        color_theme: str = "yellow"
+        color_theme: str = "yellow",
+        fallback_caption_text: str = ""
     ) -> str:
         """
         Creates an ASS subtitle file styled with bold, punchy, multi-colored
-        Hormozi aesthetics (1-3 words per chunk, high-contrast outline).
+        Hormozi aesthetics (1-2 words per chunk, high-contrast outline).
         """
         clip_words = []
         for w in words:
@@ -124,6 +125,17 @@ class VideoEditor:
                     "word": w["word"].strip(),
                     "start": rel_start,
                     "end": rel_end
+                })
+
+        if not clip_words and fallback_caption_text:
+            tokens = [t.strip() for t in fallback_caption_text.split() if t.strip()]
+            clip_dur = max(2.0, (clip_end - clip_start) / speed_factor)
+            step = min(0.55, clip_dur / max(1, len(tokens)))
+            for idx, tok in enumerate(tokens):
+                clip_words.append({
+                    "word": tok,
+                    "start": round(idx * step, 2),
+                    "end": round((idx + 1) * step, 2)
                 })
 
         if clip_words:
@@ -213,15 +225,17 @@ class VideoEditor:
 
         logger.info(f"--- Rendering Clip #{clip_id} ({orig_duration:.1f}s @ {speed_factor}x -> {final_duration:.1f}s) -> {output_filename} ---")
 
-        # 1. Generate Subtitle File with custom theme & speed
-        ass_path = os.path.join(self.temp_dir, f"subtitles_{clip_id}.ass")
+        # 1. Generate Subtitle File with custom theme & speed (unique per clip)
+        ass_path = os.path.join(self.temp_dir, f"subtitles_{clip_id}_{int(start_time)}.ass")
+        fallback_cap = clip_data.get("captions") or clip_data.get("hook_reason") or clip_data.get("title") or ""
         self.generate_hormozi_ass(
             words_data,
             start_time,
             end_time,
             ass_path,
             speed_factor=speed_factor,
-            color_theme=color_theme
+            color_theme=color_theme,
+            fallback_caption_text=fallback_cap
         )
 
         # 2. Get actual video dimensions (supports 360p, 480p, 720p, 1080p, 4K)
@@ -253,12 +267,9 @@ class VideoEditor:
         safe_ass = os.path.abspath(ass_path).replace("\\", "/").replace(":", "\\:")
         video_filters = [
             f"crop={crop_w}:{crop_h}:{crop_x}:0",
-            "scale=1080:1920:flags=lanczos",
-            "unsharp=5:5:0.8:5:5:0.4",
-            "eq=contrast=1.06:brightness=0.02:saturation=1.18",
-            "vignette=PI/5",
-            "fade=t=in:st=0:d=0.4",
-            f"fade=t=out:st={max(0.1, final_duration - 0.6):.2f}:d=0.6",
+            "scale=1080:1920:flags=bilinear",
+            "eq=contrast=1.06:brightness=0.02:saturation=1.16",
+            "fade=t=in:st=0:d=0.35",
             "drawbox=x=0:y=ih-8:w=iw:h=8:color=black@0.4:t=fill",
             f"drawbox=x=0:y=ih-8:w='iw*min(1.0,t/{final_duration})':h=8:color=0xE11D48@0.95:t=fill"
         ]
@@ -314,7 +325,7 @@ class VideoEditor:
         cmd.extend([
             "-vf", vf_string,
             "-c:v", "libx264",
-            "-preset", "faster",
+            "-preset", "superfast",
             "-crf", "18",
             "-b:v", "8M",
             "-maxrate", "12M",
@@ -325,8 +336,7 @@ class VideoEditor:
             "-pix_fmt", "yuv420p",
             "-t", str(final_duration),
         ])
-        if os.getenv("RENDER"):
-            cmd.extend(["-threads", "2"])
+        cmd.extend(["-threads", "2" if os.getenv("RENDER") else "0"])
         cmd.append(final_output_path)
 
         logger.info(f"Executing FFmpeg render command...")
