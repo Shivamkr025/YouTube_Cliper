@@ -1186,29 +1186,59 @@ function closeVideoModal() {
 function switchStudioTab(tab) {
   const clipperTab = document.getElementById("studio-tab-clipper");
   const editorTab = document.getElementById("studio-tab-editor");
-  const healthTab = document.getElementById("studio-tab-health");
+  const workspaceGrid = document.getElementById("studio-workspace-grid");
+  const gallerySection = document.getElementById("gallery-section");
+  const healthSection = document.getElementById("health-checker-section");
+
   const btnClipper = document.getElementById("tab-btn-clipper");
   const btnEditor = document.getElementById("tab-btn-editor");
   const btnHealth = document.getElementById("tab-btn-health");
+  const navClipper = document.getElementById("nav-btn-clipper");
+  const navEditor = document.getElementById("nav-btn-editor");
+  const navHealth = document.getElementById("nav-btn-health");
 
-  const inactiveCls = "px-4 py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center space-x-2";
+  const inactiveTab = "px-4 py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center space-x-2";
+  const inactiveNav = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-300 hover:bg-zinc-800/60 transition flex items-center justify-between";
+
+  if (btnClipper) btnClipper.className = inactiveTab;
+  if (btnEditor) btnEditor.className = inactiveTab;
+  if (btnHealth) btnHealth.className = inactiveTab;
+  if (navClipper) navClipper.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-300 hover:bg-zinc-800/60 transition flex items-center space-x-2.5";
+  if (navEditor) navEditor.className = inactiveNav;
+  if (navHealth) navHealth.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-300 hover:bg-zinc-800/60 transition flex items-center space-x-2.5";
+
+  if (tab === "health") {
+    workspaceGrid?.classList.add("hidden");
+    gallerySection?.classList.add("hidden");
+    healthSection?.classList.remove("hidden");
+    if (btnHealth) btnHealth.className = "px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md transition flex items-center space-x-2";
+    if (navHealth) navHealth.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md transition flex items-center space-x-2.5";
+    return;
+  }
+
+  healthSection?.classList.add("hidden");
+  workspaceGrid?.classList.remove("hidden");
+  gallerySection?.classList.remove("hidden");
   clipperTab?.classList.add("hidden");
   editorTab?.classList.add("hidden");
-  healthTab?.classList.add("hidden");
-  if (btnClipper) btnClipper.className = inactiveCls;
-  if (btnEditor) btnEditor.className = inactiveCls;
-  if (btnHealth) btnHealth.className = inactiveCls;
 
   if (tab === "editor") {
     editorTab?.classList.remove("hidden");
     if (btnEditor) btnEditor.className = "px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md transition flex items-center space-x-2";
-  } else if (tab === "health") {
-    healthTab?.classList.remove("hidden");
-    if (btnHealth) btnHealth.className = "px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md transition flex items-center space-x-2";
+    if (navEditor) navEditor.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md transition flex items-center justify-between";
   } else {
     clipperTab?.classList.remove("hidden");
     if (btnClipper) btnClipper.className = "px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-md transition flex items-center space-x-2";
+    if (navClipper) navClipper.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-md transition flex items-center space-x-2.5";
   }
+}
+
+function copyHealthHashtags(tagsText) {
+  navigator.clipboard.writeText(tagsText).then(() => {
+    alert("✅ Hashtags copied to clipboard!");
+  }).catch(() => {
+    alert("Hashtags: " + tagsText);
+  });
 }
 
 async function analyzeChannelHealth() {
@@ -1220,7 +1250,7 @@ async function analyzeChannelHealth() {
   const btn = document.getElementById("btn-analyze-channel");
   const box = document.getElementById("channel-health-result");
   btn.disabled = true;
-  btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>Analyzing Real Data...</span>`;
+  btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>Analyzing 30 Real Videos...</span>`;
   lucide.createIcons();
 
   try {
@@ -1237,67 +1267,184 @@ async function analyzeChannelHealth() {
 
     const m = data.metrics;
     const c = data.coaching;
-    const scoreColor = c.health_score >= 75 ? "text-emerald-400" : (c.health_score >= 55 ? "text-amber-400" : "text-rose-400");
+    const subs = c.sub_scores || { title_ctr: 70, consistency: 70, format_mix: 70, viral_hit_rate: 70 };
+    const score = Number(c.health_score || 70);
+    const strokeDash = Math.round((score / 100) * 264);
+    const scoreHex = score >= 75 ? "#10b981" : (score >= 55 ? "#f59e0b" : "#f43f5e");
+    const tagsString = (c.hashtags || []).join(" ");
+
+    const subBar = (label, val, barColor) => `
+      <div class="space-y-1">
+        <div class="flex justify-between text-[11px] font-semibold">
+          <span class="text-zinc-300">${label}</span>
+          <span class="text-white font-bold">${val}/100</span>
+        </div>
+        <div class="w-full h-2 bg-[#09090B] rounded-full overflow-hidden border border-zinc-800">
+          <div class="h-full ${barColor} rounded-full" style="width:${Math.min(100, Math.max(5, val))}%"></div>
+        </div>
+      </div>
+    `;
 
     box.classList.remove("hidden");
     box.innerHTML = `
-      <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p class="text-xs text-zinc-400 font-semibold">Channel Analyzed (Real Live Data)</p>
-          <h3 class="text-base font-extrabold text-white">${m.channel_name}</h3>
-          <p class="text-[11px] text-zinc-400 mt-0.5">${m.videos_analyzed} real videos checked • ${m.long_count} Longs • ${m.shorts_count} Shorts</p>
+      <!-- Channel Overview + Circular Health Gauge -->
+      <div class="glass-panel rounded-3xl p-6 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div class="md:col-span-8 space-y-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 uppercase">Verified Real Data</span>
+            <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-violet-500/15 text-violet-300 border border-violet-500/25">Best Format: ${m.best_format}</span>
+          </div>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-white">${m.channel_name}</h3>
+          <p class="text-xs text-zinc-300 leading-relaxed">${c.summary}</p>
+          <p class="text-xs text-emerald-400 font-bold">📅 Recommended Schedule: ${c.recommended_schedule}</p>
         </div>
-        <div class="text-right">
-          <p class="text-[11px] text-zinc-400 font-semibold">Channel Health Score</p>
-          <p class="text-2xl font-black ${scoreColor}">${c.health_score}/100 <span class="text-xs font-bold">(${c.health_grade})</span></p>
+
+        <div class="md:col-span-4 flex flex-col items-center justify-center p-4 rounded-2xl bg-[#18181E] border border-zinc-800">
+          <div class="relative w-28 h-28 flex items-center justify-center">
+            <svg class="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="42" stroke="#27272a" stroke-width="10" fill="none"/>
+              <circle cx="50" cy="50" r="42" stroke="${scoreHex}" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${strokeDash} 264"/>
+            </svg>
+            <div class="absolute text-center">
+              <p class="text-2xl font-black text-white">${score}</p>
+              <p class="text-[10px] text-zinc-400 font-bold">/ 100</p>
+            </div>
+          </div>
+          <p class="text-xs font-extrabold mt-2" style="color:${scoreHex}">${c.health_grade}</p>
+          <p class="text-[10px] text-zinc-400">${m.videos_analyzed} real videos analyzed</p>
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-3 text-center">
-        <div class="p-3 rounded-2xl bg-[#18181E] border border-zinc-800">
-          <p class="text-[10px] text-zinc-400 font-semibold">Avg Views</p>
-          <p class="text-sm font-extrabold text-white mt-0.5">${Number(m.avg_views).toLocaleString()}</p>
+      <!-- 4 KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-[11px] text-zinc-400 font-semibold">Average Views</p>
+          <p class="text-lg font-extrabold text-white mt-1">${Number(m.avg_views).toLocaleString()}</p>
         </div>
-        <div class="p-3 rounded-2xl bg-[#18181E] border border-zinc-800">
-          <p class="text-[10px] text-zinc-400 font-semibold">Highest Views</p>
-          <p class="text-sm font-extrabold text-emerald-400 mt-0.5">${Number(m.max_views).toLocaleString()}</p>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-[11px] text-zinc-400 font-semibold">Median Views</p>
+          <p class="text-lg font-extrabold text-violet-400 mt-1">${Number(m.median_views || 0).toLocaleString()}</p>
         </div>
-        <div class="p-3 rounded-2xl bg-[#18181E] border border-zinc-800">
-          <p class="text-[10px] text-zinc-400 font-semibold">Lowest Views</p>
-          <p class="text-sm font-extrabold text-rose-400 mt-0.5">${Number(m.min_views).toLocaleString()}</p>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-[11px] text-zinc-400 font-semibold">Highest Video Views</p>
+          <p class="text-lg font-extrabold text-emerald-400 mt-1">${Number(m.max_views).toLocaleString()}</p>
         </div>
-      </div>
-
-      <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2 text-xs">
-        <p class="font-bold text-white">AI Diagnosis</p>
-        <p class="text-zinc-300 leading-relaxed">${c.summary}</p>
-        <p class="text-[11px] text-emerald-400 font-semibold pt-1">Recommended Schedule: ${c.recommended_schedule}</p>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2">
-          <p class="font-bold text-amber-400">How to Improve</p>
-          <ul class="space-y-1.5 text-zinc-300 list-disc pl-4">
-            ${(c.improvements || []).map(i => `<li>${i}</li>`).join("")}
-          </ul>
-        </div>
-        <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2">
-          <p class="font-bold text-emerald-400">Best Content for This Channel</p>
-          <ul class="space-y-1.5 text-zinc-300 list-disc pl-4">
-            ${(c.best_content_ideas || []).map(i => `<li>${i}</li>`).join("")}
-          </ul>
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-[11px] text-zinc-400 font-semibold">${m.videos_analyzed}-Video Total Views</p>
+          <p class="text-lg font-extrabold text-amber-400 mt-1">${Number(m.total_views_sample || 0).toLocaleString()}</p>
         </div>
       </div>
 
-      <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2 text-xs">
-        <p class="font-bold text-white">Top Performing Videos (Real Counts)</p>
-        <div class="space-y-1.5">
-          ${(m.top_videos || []).map(v => `
-            <div class="flex items-center justify-between gap-2 py-1 border-b border-zinc-800/60 last:border-0">
-              <span class="text-zinc-200 truncate">${v.title}</span>
-              <span class="text-emerald-400 font-bold shrink-0">${Number(v.view_count).toLocaleString()} views</span>
+      <!-- Sub-Scores & Shorts vs Longs Comparison -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="glass-panel rounded-3xl p-6 space-y-3.5">
+          <h4 class="text-sm font-extrabold text-white">Channel Score Breakdown</h4>
+          ${subBar("Title & Hook CTR", subs.title_ctr || 70, "bg-rose-500")}
+          ${subBar("Upload & View Consistency", subs.consistency || 70, "bg-violet-500")}
+          ${subBar("Shorts vs Long Format Mix", subs.format_mix || 70, "bg-emerald-500")}
+          ${subBar("Viral Hit Rate", subs.viral_hit_rate || 70, "bg-amber-500")}
+        </div>
+
+        <div class="glass-panel rounded-3xl p-6 space-y-4">
+          <h4 class="text-sm font-extrabold text-white">Shorts vs Long-Form Performance (Real)</h4>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-1">
+              <span class="text-[11px] font-bold text-rose-400">Shorts (${m.shorts_count} videos)</span>
+              <p class="text-base font-extrabold text-white">${Number(m.shorts_avg_views || 0).toLocaleString()}</p>
+              <p class="text-[10px] text-zinc-400">Avg views per Short</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-1">
+              <span class="text-[11px] font-bold text-violet-400">Long-Form (${m.long_count} videos)</span>
+              <p class="text-base font-extrabold text-white">${Number(m.long_avg_views || 0).toLocaleString()}</p>
+              <p class="text-[10px] text-zinc-400">Avg views per Long</p>
+            </div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-1.5">
+            <p class="text-xs font-bold text-rose-400">Mistakes Holding Channel Back</p>
+            <ul class="text-[11px] text-zinc-300 list-disc pl-4 space-y-1">
+              ${(c.mistakes_to_fix || c.improvements || []).map(x => `<li>${x}</li>`).join("")}
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Which Kind of Videos to Make -->
+      <div class="glass-panel rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h4 class="text-sm font-extrabold text-white">🎬 Which Kind of Videos to Make Next (High-CTR Blueprint)</h4>
+          <span class="text-[11px] text-emerald-400 font-semibold">Tailored to ${m.channel_name}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${(c.video_ideas || []).map((idea, i) => `
+            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">Idea #${i + 1}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">${idea.format || "Short"}</span>
+              </div>
+              <p class="text-xs sm:text-sm font-extrabold text-white">${idea.topic}</p>
+              <p class="text-[11px] text-amber-300 font-semibold">3s Hook: "${idea.hook_line || ""}"</p>
+              <p class="text-[11px] text-zinc-400 leading-snug">${idea.why_it_works || ""}</p>
             </div>
           `).join("")}
+        </div>
+      </div>
+
+      <!-- 4-Week Step-by-Step Growth Plan -->
+      <div class="glass-panel rounded-3xl p-6 space-y-4">
+        <h4 class="text-sm font-extrabold text-white">🗺️ 4-Week Step-by-Step Growth Plan</h4>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          ${(c.step_plan || []).map(st => `
+            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-1.5">
+              <p class="text-xs font-extrabold text-emerald-400">${st.week}</p>
+              <p class="text-xs font-bold text-white">${st.goal}</p>
+              <p class="text-[11px] text-zinc-300 leading-relaxed">${st.actions}</p>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <!-- Title Formulas & Viral Hashtags -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="glass-panel rounded-3xl p-6 space-y-3">
+          <h4 class="text-sm font-extrabold text-white">🔥 Winning Title Formulas</h4>
+          <ul class="space-y-2 text-xs text-zinc-200">
+            ${(c.title_formulas || []).map(t => `<li class="p-2.5 rounded-xl bg-[#18181E] border border-zinc-800 font-medium">${t}</li>`).join("")}
+          </ul>
+        </div>
+        <div class="glass-panel rounded-3xl p-6 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-extrabold text-white">#️⃣ Recommended Viral Hashtags</h4>
+            <button type="button" onclick="copyHealthHashtags('${escapeHtml(tagsString)}')" class="px-3 py-1.5 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-500/30 text-[11px] font-bold">Copy All</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${(c.hashtags || []).map(tag => `<span class="px-2.5 py-1 rounded-lg bg-[#18181E] border border-zinc-800 text-xs font-semibold text-violet-300">${tag}</span>`).join("")}
+          </div>
+        </div>
+      </div>
+
+      <!-- Real Top 5 & Lowest 3 Videos -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="glass-panel rounded-3xl p-6 space-y-3 text-xs">
+          <h4 class="text-sm font-extrabold text-emerald-400">🏆 Top 5 Best Performing Videos (Real Counts)</h4>
+          <div class="space-y-2">
+            ${(m.top_videos || []).map(v => `
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#18181E] border border-zinc-800">
+                <span class="text-zinc-200 truncate font-medium">${v.title}</span>
+                <span class="text-emerald-400 font-bold shrink-0">${Number(v.view_count).toLocaleString()} views</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+        <div class="glass-panel rounded-3xl p-6 space-y-3 text-xs">
+          <h4 class="text-sm font-extrabold text-rose-400">📉 Lowest Performing Videos (Needs Fix)</h4>
+          <div class="space-y-2">
+            ${(m.lowest_videos || []).map(v => `
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#18181E] border border-zinc-800">
+                <span class="text-zinc-200 truncate font-medium">${v.title}</span>
+                <span class="text-rose-400 font-bold shrink-0">${Number(v.view_count).toLocaleString()} views</span>
+              </div>
+            `).join("")}
+          </div>
         </div>
       </div>
     `;
@@ -1305,7 +1452,7 @@ async function analyzeChannelHealth() {
     alert("Channel Health Error: " + e);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = `<i data-lucide="activity" class="w-4 h-4"></i><span>Analyze Channel Health</span>`;
+    btn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Analyze 30 Videos</span>`;
     lucide.createIcons();
   }
 }
