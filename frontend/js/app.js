@@ -264,9 +264,6 @@ function renderFilteredClips() {
 
     updateSelectedClipsUI();
     lucide.createIcons();
-  } catch (e) {
-    console.error("Failed to load clips:", e);
-  }
 }
 
 async function deleteClip(filename) {

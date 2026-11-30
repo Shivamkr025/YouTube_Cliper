@@ -142,6 +142,20 @@ html:not(.dark) .text-slate-400 {
   color: #64748b !important;
 }
 
+html:not(.dark) .text-violet-200,
+html:not(.dark) .text-violet-300 {
+  color: #5b21b6 !important;
+}
+
+html:not(.dark) .text-blue-200,
+html:not(.dark) .text-blue-300 {
+  color: #1d4ed8 !important;
+}
+
+html:not(.dark) .text-rose-300 {
+  color: #be123c !important;
+}
+
 /* Keep crisp white text inside solid/gradient CTA buttons & video overlays */
 html:not(.dark) button[class*="from-"] *,
 html:not(.dark) button[class*="from-"],
