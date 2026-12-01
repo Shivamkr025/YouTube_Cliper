@@ -149,7 +149,7 @@ class YouTubeUploader:
             body["status"]["privacyStatus"] = "private"  # Scheduled videos must be private initially
 
         logger.info(f"Uploading '{title}' ({privacy_status})...")
-        media = MediaFileUpload(video_path, chunksize=-1, resumable=True, mimetype="video/mp4")
+        media = MediaFileUpload(video_path, chunksize=4 * 1024 * 1024, resumable=True, mimetype="video/mp4")
         request = self.service.videos().insert(
             part="snippet,status",
             body=body,

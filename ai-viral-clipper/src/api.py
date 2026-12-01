@@ -7,6 +7,7 @@ Runs reliably across Windows (Smart App Control compliant), Linux Docker (Render
 import os
 import sys
 import json
+import asyncio
 import logging
 import threading
 import requests
@@ -509,7 +510,25 @@ async def youtube_auth_flow(request):
           </body>
         </html>
         """
-        wsgi_app = _RedirectWSGIApp(success_message)
+        class _HtmlRedirectWSGIApp:
+            """WSGI app that renders HTML (not text/plain) so the OAuth popup closes cleanly."""
+            def __init__(self, html_body: str):
+                self._html = html_body.encode("utf-8")
+                self.last_request_uri = None
+
+            def __call__(self, environ, start_response):
+                from wsgiref.util import request_uri
+                self.last_request_uri = request_uri(environ)
+                start_response(
+                    "200 OK",
+                    [
+                        ("Content-Type", "text/html; charset=utf-8"),
+                        ("Content-Length", str(len(self._html))),
+                    ],
+                )
+                return [self._html]
+
+        wsgi_app = _HtmlRedirectWSGIApp(success_message)
         local_server = wsgiref.simple_server.make_server(
             "localhost",
             0,
@@ -600,8 +619,9 @@ async def upload_to_youtube(request):
             client_secrets_file=os.path.join(BASE_DIR, "client_secret.json"),
             token_file=token_path
         )
-        uploader.authenticate()
-        res = uploader.upload_short(
+        await asyncio.to_thread(uploader.authenticate)
+        res = await asyncio.to_thread(
+            uploader.upload_short,
             video_path=video_path,
             title=title,
             description=description,
@@ -612,6 +632,8 @@ async def upload_to_youtube(request):
             thumbnail_path=thumbnail_path
         )
         return JSONResponse(res)
+    except PermissionError as e:
+        return JSONResponse({"detail": str(e)}, status_code=401)
     except Exception as e:
         logger.error(f"YouTube upload error: {e}", exc_info=True)
         return JSONResponse({"detail": str(e)}, status_code=500)
@@ -629,7 +651,7 @@ async def batch_schedule_youtube(request):
         token_file=token_path
     )
     try:
-        uploader.authenticate()
+        await asyncio.to_thread(uploader.authenticate)
     except Exception as e:
         return JSONResponse({"detail": f"YouTube Authentication Failed: {e}"}, status_code=401)
 
@@ -663,7 +685,8 @@ async def batch_schedule_youtube(request):
         thumbnail_path = thumb_path if os.path.exists(thumb_path) else None
 
         try:
-            res = uploader.upload_short(
+            res = await asyncio.to_thread(
+                uploader.upload_short,
                 video_path=video_path,
                 title=title,
                 description=description,

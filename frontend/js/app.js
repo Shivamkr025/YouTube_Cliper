@@ -939,23 +939,61 @@ async function autoScheduleAllRenderedClips() {
   });
 
   const channelId = document.getElementById("yt-target-channel-select")?.value || null;
+  let scheduledCount = 0;
+  const allErrors = [];
+  let authFailed = false;
+
   try {
-    const res = await fetch(API_BASE + "/api/youtube/schedule-batch", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: batchItems, channel_id: channelId })
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      alert(`🎉 Auto-Pilot Success!\n\n✅ ${data.scheduled_count} Shorts scheduled on your YouTube channel calendar!\nStarting: ${new Date(startVal).toLocaleString()}\n${data.errors && data.errors.length ? 'Errors:\n' + data.errors.join('\n') : ''}`);
-      toggleYouTubeControllerModal();
-    } else if (res.status === 401) {
-      await checkYouTubeStatus();
-      if (confirm("⚠️ YouTube OAuth token expire ya revoke ho gaya hai (Google Cloud 'Testing' apps ka token har 7 din me expire hota hai).\n\nKya aap abhi dubara Google se connect karna chahte hain?")) {
-        launchGoogleAuth(channelId || "");
+    for (let i = 0; i < batchItems.length; i++) {
+      const item = batchItems[i];
+      btn.innerText = `⏳ Scheduling ${i + 1}/${batchItems.length}: ${item.title.slice(0, 28)}...`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 120000);
+      try {
+        const res = await fetch(API_BASE + "/api/youtube/schedule-batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: [item], channel_id: channelId }),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        const data = await res.json();
+
+        if (res.status === 401) {
+          authFailed = true;
+          await checkYouTubeStatus();
+          if (confirm("⚠️ YouTube OAuth token expire ya revoke ho gaya hai (Google Cloud 'Testing' apps ka token har 7 din me expire hota hai).\n\nKya aap abhi dubara Google se connect karna chahte hain?")) {
+            launchGoogleAuth(channelId || "");
+          }
+          break;
+        }
+
+        if (res.ok && data.success) {
+          scheduledCount += (data.scheduled_count || 0);
+          if (data.errors && data.errors.length) {
+            allErrors.push(...data.errors);
+          }
+        } else {
+          allErrors.push(`${item.filename}: ${data.detail || "Upload failed"}`);
+        }
+      } catch (clipErr) {
+        clearTimeout(timeoutId);
+        if (clipErr.name === "AbortError") {
+          allErrors.push(`${item.filename}: Upload timed out after 120s`);
+        } else {
+          allErrors.push(`${item.filename}: ${clipErr.message || clipErr}`);
+        }
       }
-    } else {
-      alert("Auto-Schedule notice: " + (data.detail || JSON.stringify(data.errors)));
+    }
+
+    if (!authFailed) {
+      if (scheduledCount > 0) {
+        alert(`🎉 Auto-Pilot Complete!\n\n✅ ${scheduledCount}/${batchItems.length} Shorts scheduled on your YouTube channel calendar!\nStarting: ${new Date(startVal).toLocaleString()}\n${allErrors.length ? '\nErrors:\n' + allErrors.join('\n') : ''}`);
+        toggleYouTubeControllerModal();
+      } else {
+        alert("Auto-Schedule notice: " + (allErrors.length ? allErrors.join("\n") : "Koi bhi clip schedule nahi ho saki."));
+      }
     }
   } catch (err) {
     alert("Network error: " + err);
