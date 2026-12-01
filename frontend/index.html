@@ -12,11 +12,8 @@
         extend: {
           colors: {
             brand: {
-              red: '#EF4444',
-              violet: '#8B5CF6',
-              dark: '#09090B',
-              panel: '#121216',
-              card: '#18181E'
+              indigo: '#4F46E5',
+              red: '#E11D48'
             }
           }
         }
@@ -26,524 +23,508 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body class="bg-[#09090B] text-zinc-100 min-h-screen flex flex-col selection:bg-violet-500 selection:text-white pb-14">
-
-  <!-- Subtle Studio Ambient Glows -->
-  <div class="fixed -top-24 left-1/4 w-[28rem] h-[28rem] bg-violet-600/10 rounded-full blur-[130px] pointer-events-none animate-pulse-slow"></div>
-  <div class="fixed top-1/3 right-1/5 w-[26rem] h-[26rem] bg-rose-600/10 rounded-full blur-[130px] pointer-events-none animate-pulse-slow"></div>
+<body class="bg-slate-50 dark:bg-[#09090B] text-slate-900 dark:text-zinc-100 min-h-screen flex flex-col selection:bg-indigo-600 selection:text-white">
 
   <!-- Top Navigation Header -->
-  <header class="sticky top-0 z-40 border-b border-zinc-800/90 bg-[#09090B]/90 backdrop-blur-xl">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+  <header class="sticky top-0 z-40 border-b border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-[#111115]/95 backdrop-blur-md">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 via-fuchsia-500 to-rose-500 flex items-center justify-center shadow-lg shadow-violet-600/25">
-          <i data-lucide="clapperboard" class="w-5 h-5 text-white"></i>
+        <!-- Mobile Sidebar Toggle -->
+        <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-zinc-700 transition" aria-label="Menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-rose-600 flex items-center justify-center shadow-md shadow-indigo-600/20 shrink-0">
+          <i data-lucide="clapperboard" class="w-4 h-4 text-white"></i>
         </div>
-        <div>
+        <div class="min-w-0">
           <div class="flex items-center space-x-2">
-            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">ViralClip <span class="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-rose-400">AI</span></h1>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-500/15 text-violet-300 border border-violet-500/30 uppercase tracking-wider">Studio V2</span>
+            <h1 class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">ViralClip <span class="text-indigo-600 dark:text-indigo-400">AI</span></h1>
+            <span class="hidden sm:inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 uppercase tracking-wider">Studio V2</span>
           </div>
-          <p class="text-[11px] text-zinc-400 font-medium hidden sm:block">Autonomous Shorts Clipper, CapCut Editor & Multi-Channel Scheduler</p>
+          <p class="text-[11px] text-slate-500 dark:text-zinc-400 font-medium hidden md:block">Autonomous Shorts Clipper, CapCut Editor & Multi-Channel Growth</p>
         </div>
       </div>
 
       <!-- Status Pills & Quick Actions -->
-      <div class="flex items-center space-x-2.5">
-        <div id="badge-youtube" class="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-medium">
-          <span class="w-2 h-2 rounded-full bg-zinc-500" id="dot-yt"></span>
-          <span class="text-zinc-300" id="text-yt">YouTube</span>
+      <div class="flex items-center space-x-2 sm:space-x-2.5">
+        <div id="badge-youtube" class="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-slate-400" id="dot-yt"></span>
+          <span class="text-slate-700 dark:text-zinc-300" id="text-yt">YouTube</span>
         </div>
-        <div id="badge-facebook" class="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-medium">
-          <span class="w-2 h-2 rounded-full bg-zinc-500" id="dot-fb"></span>
-          <span class="text-zinc-300" id="text-fb">Facebook</span>
+        <div id="badge-facebook" class="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-slate-400" id="dot-fb"></span>
+          <span class="text-slate-700 dark:text-zinc-300" id="text-fb">Facebook</span>
         </div>
-        <button onclick="toggleYouTubeControllerModal()" class="hidden sm:flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-500/30 text-xs font-bold transition">
-          <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-violet-500"></i>
+        <button onclick="toggleYouTubeControllerModal()" class="hidden sm:flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 text-xs font-bold transition">
+          <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
           <span>Auto-Pilot</span>
         </button>
         <button onclick="toggleThemeMode()" id="btn-theme-toggle" title="Switch Day / Night Mode"
-          class="flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white text-xs font-bold transition">
-          <i id="theme-icon" data-lucide="moon" class="w-4 h-4 text-violet-500"></i>
+          class="flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-zinc-900 hover:bg-slate-200 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-bold transition">
+          <i id="theme-icon" data-lucide="moon" class="w-4 h-4 text-indigo-600 dark:text-amber-400"></i>
           <span id="theme-label" class="hidden sm:inline">Night</span>
         </button>
-        <button onclick="toggleSettingsModal()" title="API Keys & Settings" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition">
+        <button onclick="toggleSettingsModal()" title="API Keys & Settings" class="p-2 rounded-xl bg-slate-100 dark:bg-zinc-900 hover:bg-slate-200 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 transition">
           <i data-lucide="settings-2" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main App Shell: Left Sidebar + Workspace -->
-  <div class="flex-1 max-w-[1440px] w-full mx-auto flex">
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs hidden lg:hidden"></div>
 
-    <!-- Left Navigation Sidebar (Desktop) -->
-    <aside class="hidden lg:flex lg:flex-col w-64 shrink-0 border-r border-zinc-800/80 bg-[#121216]/60 backdrop-blur-xl sticky top-16 h-[calc(100vh-4rem)] p-4 justify-between">
+  <!-- Main App Shell -->
+  <div class="flex-1 max-w-[1440px] w-full mx-auto flex relative">
+
+    <!-- Responsive Left Navigation Sidebar -->
+    <aside id="app-sidebar" class="fixed lg:sticky top-16 left-0 z-50 lg:z-20 w-64 shrink-0 h-[calc(100vh-4rem)] bg-white dark:bg-[#111115] border-r border-slate-200 dark:border-zinc-800 p-4 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
       <div class="space-y-6">
         <div class="space-y-1.5">
-          <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-zinc-400">Studio Workspace</p>
-          <button type="button" onclick="switchStudioTab('clipper')" id="nav-btn-clipper"
-            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-md transition flex items-center space-x-2.5">
+          <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Workspace</p>
+          <button type="button" onclick="switchStudioTab('clipper'); closeMobileSidebar();" id="nav-btn-clipper"
+            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition flex items-center space-x-2.5">
             <i data-lucide="youtube" class="w-4 h-4"></i>
             <span>YouTube Clipper</span>
           </button>
-          <button type="button" onclick="switchStudioTab('editor')" id="nav-btn-editor"
-            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-300 hover:bg-zinc-800/60 transition flex items-center justify-between">
+          <button type="button" onclick="switchStudioTab('editor'); closeMobileSidebar();" id="nav-btn-editor"
+            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center justify-between">
             <span class="flex items-center space-x-2.5">
-              <i data-lucide="wand-2" class="w-4 h-4 text-violet-400"></i>
+              <i data-lucide="wand-2" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
               <span>AI CapCut Editor</span>
             </span>
-            <span class="px-1.5 py-0.5 text-[9px] rounded bg-violet-500/20 text-violet-300 border border-violet-500/30 font-extrabold">PRO</span>
+            <span class="px-1.5 py-0.5 text-[9px] rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 font-extrabold">PRO</span>
           </button>
-          <button type="button" onclick="switchStudioTab('health')" id="nav-btn-health"
-            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-300 hover:bg-zinc-800/60 transition flex items-center space-x-2.5">
-            <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
-            <span>YouTube Health Checker</span>
+          <button type="button" onclick="switchStudioTab('health'); closeMobileSidebar();" id="nav-btn-health"
+            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center space-x-2.5">
+            <i data-lucide="activity" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+            <span>Channel Health Coach</span>
           </button>
         </div>
 
-        <div class="space-y-1.5 pt-4 border-t border-zinc-800/80">
-          <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-zinc-400">Automation & Setup</p>
-          <button type="button" onclick="toggleYouTubeControllerModal()"
-            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-300 hover:bg-zinc-800/60 transition flex items-center space-x-2.5">
-            <i data-lucide="calendar-clock" class="w-4 h-4 text-violet-400"></i>
+        <div class="space-y-1.5 pt-4 border-t border-slate-200 dark:border-zinc-800">
+          <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Automation</p>
+          <button type="button" onclick="toggleYouTubeControllerModal(); closeMobileSidebar();"
+            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center space-x-2.5">
+            <i data-lucide="calendar-clock" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
             <span>Auto-Pilot Scheduler</span>
           </button>
-          <button type="button" onclick="toggleSettingsModal()"
-            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-300 hover:bg-zinc-800/60 transition flex items-center space-x-2.5">
-            <i data-lucide="settings-2" class="w-4 h-4 text-zinc-400"></i>
+          <button type="button" onclick="toggleSettingsModal(); closeMobileSidebar();"
+            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center space-x-2.5">
+            <i data-lucide="settings-2" class="w-4 h-4 text-slate-500 dark:text-zinc-400"></i>
             <span>API Keys & Cookies</span>
           </button>
         </div>
       </div>
 
-      <div class="p-3.5 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-1.5">
-        <p class="text-[11px] font-bold text-white flex items-center space-x-1.5">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span>ViralClip Studio V2</span>
+      <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#18181F] border border-slate-200 dark:border-zinc-800 space-y-1.5">
+        <p class="text-[11px] font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Studio Ready</span>
         </p>
-        <p class="text-[10px] text-zinc-400 leading-relaxed">Real-time 1080p clipping, Hinglish captions & AI channel analytics.</p>
+        <p class="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">1080p HD rendering, Hinglish captions & 30-video AI analytics.</p>
       </div>
     </aside>
 
     <!-- Main Workspace -->
-    <main class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-7 space-y-8">
+    <main class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
 
-    <!-- Dedicated Full-Width Section: YouTube Channel Health & AI Growth Coach (NO Clips Shown Here) -->
-    <section id="health-checker-section" class="hidden space-y-6">
-      <div class="glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
-          <div class="flex items-center space-x-3">
-            <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-600/25">
-              <i data-lucide="activity" class="w-5 h-5 text-white"></i>
-            </div>
-            <div>
-              <h2 class="text-lg sm:text-xl font-extrabold text-white">YouTube Channel Health & AI Growth Coach</h2>
-              <p class="text-xs text-zinc-400">Analyzes up to 30 real videos (Longs + Shorts) with zero dummy data & builds a 4-week growth plan</p>
-            </div>
-          </div>
-          <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Live Real Metrics</span>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-3">
-          <input type="url" id="channel-health-url" placeholder="Paste any YouTube Channel URL (e.g. https://www.youtube.com/@MrBeast or @YourChannel)"
-            class="flex-1 px-4 py-3.5 bg-[#09090B] border border-zinc-800 rounded-2xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm">
-          <button type="button" onclick="analyzeChannelHealth()" id="btn-analyze-channel"
-            class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs sm:text-sm tracking-wide shadow-lg flex items-center justify-center space-x-2 shrink-0 transition">
-            <i data-lucide="sparkles" class="w-4 h-4"></i>
-            <span>Analyze 30 Videos</span>
-          </button>
-        </div>
-      </div>
-
-      <div id="channel-health-result" class="hidden space-y-6">
-        <!-- Populated dynamically from real backend data -->
-      </div>
-    </section>
-
-    <!-- Top 12-Col Grid: 8 Cols Studio + 4 Cols Channels -->
-    <div id="studio-workspace-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-      <!-- Left 8 Columns: Creation Studio -->
-      <div class="lg:col-span-8 glass-panel rounded-3xl p-6 sm:p-7 space-y-6">
-        <!-- Studio Mode Switcher Header -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/90 pb-4">
-          <div class="flex items-center space-x-1.5 bg-[#09090B] p-1.5 rounded-2xl border border-zinc-800">
-            <button type="button" onclick="switchStudioTab('clipper')" id="tab-btn-clipper"
-              class="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-rose-600 to-rose-500 text-white shadow-md transition flex items-center space-x-2">
-              <i data-lucide="youtube" class="w-4 h-4"></i>
-              <span>YouTube URL Clipper</span>
-            </button>
-            <button type="button" onclick="switchStudioTab('editor')" id="tab-btn-editor"
-              class="px-4 py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center space-x-2">
-              <i data-lucide="wand-2" class="w-4 h-4 text-violet-400"></i>
-              <span>AI CapCut Editor</span>
-              <span class="px-1.5 py-0.5 text-[9px] rounded bg-violet-500/20 text-violet-300 border border-violet-500/30 font-extrabold">PRO</span>
-            </button>
-            <button type="button" onclick="switchStudioTab('health')" id="tab-btn-health"
-              class="px-4 py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center space-x-2">
-              <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
-              <span>Channel Health</span>
-            </button>
-          </div>
-
-          <div class="flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span class="text-[11px] font-semibold text-emerald-300">AI Engine Ready</span>
-          </div>
-        </div>
-
-        <!-- TAB 1: YouTube URL Clipper -->
-        <div id="studio-tab-clipper" class="space-y-5">
-          <div>
-            <label class="block text-xs font-semibold text-zinc-300 mb-2">Source YouTube Video URL</label>
-            <div class="relative">
-              <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-rose-500">
-                <i data-lucide="link-2" class="w-5 h-5"></i>
+      <!-- Dedicated Full-Width Section: YouTube Channel Health & AI Growth Coach (NO Clips Shown Here) -->
+      <section id="health-checker-section" class="hidden space-y-6">
+        <div class="studio-panel rounded-3xl p-6 sm:p-8 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-zinc-800 pb-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-11 h-11 rounded-2xl bg-emerald-600 flex items-center justify-center shadow-md shadow-emerald-600/20">
+                <i data-lucide="activity" class="w-5 h-5 text-white"></i>
               </div>
-              <input type="url" id="youtube-url" placeholder="Paste YouTube Video URL (e.g. https://www.youtube.com/watch?v=...)" 
-                class="w-full pl-12 pr-4 py-3.5 bg-[#09090B] border border-zinc-800 rounded-2xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-rose-500/40 focus:border-rose-500 text-sm transition">
-            </div>
-          </div>
-
-          <!-- Clipper Options Grid -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800/90 space-y-2">
-              <div class="flex justify-between items-center text-xs font-semibold">
-                <span class="text-zinc-300">Audio Track</span>
-                <span class="text-emerald-400 font-bold">Multi-Lang</span>
-              </div>
-              <select id="clip-audio-lang" class="w-full bg-[#09090B] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500">
-                <option value="hi" selected>Hindi (Auto-Dub / Orig)</option>
-                <option value="en">English / Original</option>
-              </select>
-            </div>
-
-            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800/90 space-y-2.5">
-              <div class="flex justify-between items-center text-xs font-semibold">
-                <span class="text-zinc-300">Clips to Extract</span>
-                <span id="clips-count-val" class="text-rose-400 font-bold bg-rose-500/10 px-2 py-0.5 rounded-md">10 Clips</span>
-              </div>
-              <input type="range" id="clips-count" min="1" max="15" value="10" 
-                class="w-full accent-rose-500 cursor-pointer" oninput="document.getElementById('clips-count-val').innerText = this.value + ' Clips'">
-            </div>
-
-            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800/90 space-y-2">
-              <div class="flex justify-between items-center text-xs font-semibold">
-                <span class="text-zinc-300">Pacing / Speed</span>
-                <span id="speed-label" class="text-amber-400 font-bold">1.15x</span>
-              </div>
-              <select id="speed-factor" onchange="document.getElementById('speed-label').innerText = this.options[this.selectedIndex].text.split(' ')[0]"
-                class="w-full bg-[#09090B] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500">
-                <option value="1.0">1.0x (Original)</option>
-                <option value="1.15" selected>1.15x (Viral Paced)</option>
-                <option value="1.25">1.25x (Fast / Energetic)</option>
-              </select>
-            </div>
-
-            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800/90 space-y-2">
-              <div class="flex justify-between items-center text-xs font-semibold">
-                <span class="text-zinc-300">Caption Theme</span>
-                <span class="text-violet-300 font-bold">Hormozi</span>
-              </div>
-              <select id="subtitle-color" class="w-full bg-[#09090B] border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500">
-                <option value="yellow">Neon Yellow / Bold</option>
-                <option value="cyan">Electric Cyan / Pop</option>
-                <option value="green">Vibrant Green</option>
-                <option value="white">Classic White</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Voiceover & BGM -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800/90 flex items-center justify-between">
               <div>
-                <p class="text-xs font-bold text-white">AI Hook Voiceover Intro</p>
-                <p class="text-[11px] text-zinc-400 mt-0.5">Adds 3-5s punchy intro for retention</p>
+                <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">YouTube Channel Health & AI Growth Coach</h2>
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Analyzes up to 30 real videos (Longs + Shorts) with zero dummy data & builds a 4-week growth plan</p>
               </div>
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="enable-vo" class="sr-only peer">
-                <div class="w-11 h-6 bg-zinc-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-600"></div>
+            </div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">Live Real Metrics</span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input type="url" id="channel-health-url" placeholder="Paste any YouTube Channel URL (e.g. https://www.youtube.com/@MrBeast or @YourChannel)"
+              class="flex-1 px-4 py-3.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm">
+            <button type="button" onclick="analyzeChannelHealth()" id="btn-analyze-channel"
+              class="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm tracking-wide shadow-md flex items-center justify-center space-x-2 shrink-0 transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Analyze 30 Videos</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="channel-health-result" class="hidden space-y-6"></div>
+      </section>
+
+      <!-- Top 12-Col Grid: 8 Cols Studio + 4 Cols Channels -->
+      <div id="studio-workspace-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left 8 Columns: Creation Studio -->
+        <div class="lg:col-span-8 studio-panel rounded-3xl p-5 sm:p-7 space-y-6">
+          <!-- Clean Studio Header -->
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-zinc-800 pb-4">
+            <div>
+              <h2 id="studio-section-title" class="text-lg font-extrabold text-slate-900 dark:text-white">YouTube Shorts Clipper</h2>
+              <p id="studio-section-subtitle" class="text-xs text-slate-500 dark:text-zinc-400">Extract high-retention 9:16 viral clips from any YouTube video</p>
+            </div>
+            <div class="flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">AI Engine Ready</span>
+            </div>
+          </div>
+
+          <!-- TAB 1: YouTube URL Clipper -->
+          <div id="studio-tab-clipper" class="space-y-5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-2">Source YouTube Video URL</label>
+              <div class="relative">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-rose-600">
+                  <i data-lucide="link-2" class="w-5 h-5"></i>
+                </div>
+                <input type="url" id="youtube-url" placeholder="Paste YouTube Video URL (e.g. https://www.youtube.com/watch?v=...)" 
+                  class="w-full pl-12 pr-4 py-3.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 text-sm transition">
+              </div>
+            </div>
+
+            <!-- Spacious 2x2 Clipper Options Grid (Zero text truncation!) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-4 rounded-2xl studio-subcard space-y-2">
+                <div class="flex justify-between items-center text-xs font-bold">
+                  <span class="text-slate-700 dark:text-zinc-300">Audio Track Language</span>
+                  <span class="text-indigo-600 dark:text-indigo-400">Multi-Lang</span>
+                </div>
+                <select id="clip-audio-lang" class="w-full bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  <option value="hi" selected>Hindi (Auto-Dub / Original)</option>
+                  <option value="en">English / Original Audio</option>
+                </select>
+              </div>
+
+              <div class="p-4 rounded-2xl studio-subcard space-y-2.5">
+                <div class="flex justify-between items-center text-xs font-bold">
+                  <span class="text-slate-700 dark:text-zinc-300">Clips to Extract</span>
+                  <span id="clips-count-val" class="text-rose-600 dark:text-rose-400 font-extrabold bg-rose-50 dark:bg-rose-500/10 px-2.5 py-0.5 rounded-md border border-rose-200 dark:border-rose-500/20">10 Clips</span>
+                </div>
+                <input type="range" id="clips-count" min="1" max="15" value="10" 
+                  class="w-full accent-rose-600 cursor-pointer" oninput="document.getElementById('clips-count-val').innerText = this.value + ' Clips'">
+              </div>
+
+              <div class="p-4 rounded-2xl studio-subcard space-y-2">
+                <div class="flex justify-between items-center text-xs font-bold">
+                  <span class="text-slate-700 dark:text-zinc-300">Pacing / Speed</span>
+                  <span id="speed-label" class="text-indigo-600 dark:text-indigo-400">1.15x</span>
+                </div>
+                <select id="speed-factor" onchange="document.getElementById('speed-label').innerText = this.options[this.selectedIndex].text.split(' ')[0]"
+                  class="w-full bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  <option value="1.0">1.0x (Original Speed)</option>
+                  <option value="1.15" selected>1.15x (Viral Paced)</option>
+                  <option value="1.25">1.25x (Fast & Energetic)</option>
+                </select>
+              </div>
+
+              <div class="p-4 rounded-2xl studio-subcard space-y-2">
+                <div class="flex justify-between items-center text-xs font-bold">
+                  <span class="text-slate-700 dark:text-zinc-300">Caption Theme</span>
+                  <span class="text-indigo-600 dark:text-indigo-400">Hormozi</span>
+                </div>
+                <select id="subtitle-color" class="w-full bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  <option value="yellow">Neon Yellow / Bold</option>
+                  <option value="cyan">Electric Cyan / Pop</option>
+                  <option value="green">Vibrant Green</option>
+                  <option value="white">Classic White</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Voiceover & BGM -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-4 rounded-2xl studio-subcard flex items-center justify-between gap-3">
+                <div>
+                  <p class="text-xs font-bold text-slate-900 dark:text-white">AI Hook Voiceover Intro</p>
+                  <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Optional 3-5s intro hook (OFF by default)</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input type="checkbox" id="enable-vo" class="sr-only peer">
+                  <div class="w-11 h-6 bg-slate-300 dark:bg-zinc-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                </label>
+              </div>
+
+              <div class="p-4 rounded-2xl studio-subcard space-y-2">
+                <div class="flex justify-between text-xs font-bold">
+                  <span class="text-slate-700 dark:text-zinc-300">Background Music (BGM)</span>
+                  <span id="bgm-vol-label" class="text-indigo-600 dark:text-indigo-400">12% Vol</span>
+                </div>
+                <input type="range" id="bgm-vol" min="0" max="30" value="12" 
+                  class="w-full accent-indigo-600 cursor-pointer" oninput="document.getElementById('bgm-vol-label').innerText = this.value + '% Vol'">
+              </div>
+            </div>
+
+            <button id="btn-generate" onclick="startGeneration()" 
+              class="w-full py-4 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-bold text-sm tracking-wide shadow-lg glow-btn flex items-center justify-center space-x-2 transition">
+              <i data-lucide="sparkles" class="w-5 h-5"></i>
+              <span>Generate Viral 9:16 Shorts & Reels</span>
+            </button>
+
+            <!-- Live Progress Status Card -->
+            <div id="progress-container" class="hidden space-y-3 pt-4 border-t border-slate-200 dark:border-zinc-800">
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-700 dark:text-zinc-200 font-semibold flex items-center space-x-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  <span id="step-desc">Initializing Pipeline...</span>
+                </span>
+                <span id="progress-percentage" class="text-rose-600 dark:text-rose-400 font-bold">0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 dark:bg-[#09090B] rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-rose-600 to-indigo-600 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: AI CapCut Local Video Editor -->
+          <div id="studio-tab-editor" class="hidden space-y-5">
+            <div class="p-6 rounded-2xl bg-slate-50 dark:bg-[#09090B] border-2 border-dashed border-slate-300 dark:border-zinc-700 hover:border-indigo-500 transition text-center">
+              <input type="file" id="raw-editor-file" accept="video/mp4,video/quicktime,video/x-matroska,video/*" class="hidden" onchange="onRawEditorFileSelected(this)">
+              <label for="raw-editor-file" class="cursor-pointer flex flex-col items-center space-y-2.5">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center">
+                  <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                </div>
+                <div>
+                  <p id="raw-editor-filename" class="text-sm font-bold text-slate-900 dark:text-white">Click to Select Raw Video from PC (.mp4, .mov, .mkv)</p>
+                  <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Auto-transcribes, matches visual script elements, cleans audio, adds CapCut captions & smooth zoom</p>
+                </div>
               </label>
             </div>
 
-            <div class="p-4 rounded-2xl bg-[#18181E] border border-zinc-800/90 space-y-2">
-              <div class="flex justify-between text-xs font-semibold">
-                <span class="text-zinc-300">Background Music (BGM)</span>
-                <span id="bgm-vol-label" class="text-violet-400 font-bold">12% Vol</span>
+            <div>
+              <p class="text-xs font-bold text-slate-700 dark:text-zinc-300 mb-2.5">AI Editing & Element Modules</p>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <label class="p-3 rounded-xl studio-subcard flex items-center justify-between cursor-pointer hover:border-indigo-400 transition">
+                  <span class="font-semibold text-slate-800 dark:text-zinc-200">CapCut Captions</span>
+                  <input type="checkbox" id="ed-captions" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="p-3 rounded-xl studio-subcard flex items-center justify-between cursor-pointer hover:border-indigo-400 transition">
+                  <span class="font-semibold text-slate-800 dark:text-zinc-200">Script Elements</span>
+                  <input type="checkbox" id="ed-elements" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="p-3 rounded-xl studio-subcard flex items-center justify-between cursor-pointer hover:border-indigo-400 transition">
+                  <span class="font-semibold text-slate-800 dark:text-zinc-200">Retention Bar</span>
+                  <input type="checkbox" id="ed-progress-bar" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="p-3 rounded-xl studio-subcard flex items-center justify-between cursor-pointer hover:border-indigo-400 transition">
+                  <span class="font-semibold text-slate-800 dark:text-zinc-200">Smooth Zoom</span>
+                  <input type="checkbox" id="ed-zoom" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="p-3 rounded-xl studio-subcard flex items-center justify-between cursor-pointer hover:border-indigo-400 transition">
+                  <span class="font-semibold text-slate-800 dark:text-zinc-200">9:16 Face Crop</span>
+                  <input type="checkbox" id="ed-reframe" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="p-3 rounded-xl studio-subcard flex items-center justify-between cursor-pointer hover:border-indigo-400 transition">
+                  <span class="font-semibold text-slate-800 dark:text-zinc-200">Clean Audio</span>
+                  <input type="checkbox" id="ed-noise" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="p-3 rounded-xl studio-subcard flex items-center justify-between cursor-pointer hover:border-indigo-400 transition">
+                  <span class="font-semibold text-slate-800 dark:text-zinc-200">Beat-Sync</span>
+                  <input type="checkbox" id="ed-beats" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="p-3 rounded-xl studio-subcard flex items-center justify-between cursor-pointer hover:border-rose-400 transition">
+                  <span class="font-semibold text-slate-800 dark:text-zinc-200">AI Voiceover</span>
+                  <input type="checkbox" id="ed-vo" class="w-4 h-4 accent-rose-600">
+                </label>
               </div>
-              <input type="range" id="bgm-vol" min="0" max="30" value="12" 
-                class="w-full accent-violet-500 cursor-pointer" oninput="document.getElementById('bgm-vol-label').innerText = this.value + '% Vol'">
             </div>
-          </div>
 
-          <button id="btn-generate" onclick="startGeneration()" 
-            class="w-full py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-500 to-orange-500 hover:from-rose-500 hover:to-orange-400 text-white font-bold text-sm tracking-wide shadow-xl glow-btn flex items-center justify-center space-x-2 transition">
-            <i data-lucide="sparkles" class="w-5 h-5"></i>
-            <span>Generate Viral 9:16 Shorts & Reels</span>
-          </button>
-
-          <!-- Live Progress Status Card -->
-          <div id="progress-container" class="hidden space-y-3 pt-4 border-t border-zinc-800">
-            <div class="flex justify-between items-center text-xs">
-              <span class="text-zinc-200 font-medium flex items-center space-x-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                <span id="step-desc">Initializing Pipeline...</span>
-              </span>
-              <span id="progress-percentage" class="text-rose-400 font-bold">0%</span>
-            </div>
-            <div class="w-full h-2.5 bg-[#09090B] rounded-full overflow-hidden border border-zinc-800">
-              <div id="progress-bar" class="h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-300" style="width: 0%"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- TAB 2: AI CapCut Local Video Editor -->
-        <div id="studio-tab-editor" class="hidden space-y-5">
-          <!-- Raw Local Video Dropzone -->
-          <div class="p-6 rounded-2xl bg-[#09090B] border-2 border-dashed border-zinc-700 hover:border-violet-500 transition text-center">
-            <input type="file" id="raw-editor-file" accept="video/mp4,video/quicktime,video/x-matroska,video/*" class="hidden" onchange="onRawEditorFileSelected(this)">
-            <label for="raw-editor-file" class="cursor-pointer flex flex-col items-center space-y-2.5">
-              <div class="w-12 h-12 rounded-2xl bg-violet-500/15 text-violet-400 border border-violet-500/30 flex items-center justify-center">
-                <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
+              <div class="p-3.5 rounded-2xl studio-subcard space-y-2">
+                <label class="block font-bold text-slate-700 dark:text-zinc-300">Color Grading Preset</label>
+                <select id="ed-color-grade" class="w-full bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  <option value="viral">Viral Punch (Vibrant)</option>
+                  <option value="cinematic">Cinematic + Vignette</option>
+                  <option value="warm">Warm Golden Tone</option>
+                  <option value="cool">Cool Crisp Modern</option>
+                  <option value="none">Original Colors</option>
+                </select>
               </div>
+              <div class="p-3.5 rounded-2xl studio-subcard space-y-2">
+                <label class="block font-bold text-slate-700 dark:text-zinc-300">Word Highlight Color</label>
+                <select id="ed-caption-color" class="w-full bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  <option value="yellow">Neon Yellow (CapCut)</option>
+                  <option value="cyan">Electric Cyan</option>
+                  <option value="green">Neon Green</option>
+                  <option value="rose">Viral Rose</option>
+                </select>
+              </div>
+              <div class="p-3.5 rounded-2xl studio-subcard space-y-2">
+                <label class="block font-bold text-slate-700 dark:text-zinc-300">Caption Language</label>
+                <select id="ed-caption-language" class="w-full bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  <option value="auto" selected>Auto (Hinglish for Hindi)</option>
+                  <option value="hinglish">Hinglish Only (Roman)</option>
+                  <option value="english">English Only</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="p-3.5 rounded-2xl studio-subcard flex items-center justify-between cursor-pointer text-xs hover:border-indigo-400 transition">
               <div>
-                <p id="raw-editor-filename" class="text-sm font-bold text-white">Click to Select Raw Video from PC (.mp4, .mov, .mkv)</p>
-                <p class="text-xs text-zinc-400 mt-1">Auto-transcribes, matches visual script elements, cleans audio, adds CapCut captions & smooth zoom</p>
+                <span class="font-bold text-slate-800 dark:text-zinc-200">Auto-Skip Existing Captions</span>
+                <p class="text-[11px] text-slate-500 dark:text-zinc-400">Agar video me pehle se captions hain to duplicate captions nahi lagayega</p>
               </div>
+              <input type="checkbox" id="ed-skip-existing" checked class="w-4 h-4 accent-indigo-600">
             </label>
-          </div>
 
-          <!-- CapCut Effects Toggles Grid -->
-          <div>
-            <p class="text-xs font-semibold text-zinc-300 mb-2.5">AI Editing & Element Modules</p>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-              <label class="p-3 rounded-xl bg-[#18181E] border border-zinc-800 flex items-center justify-between cursor-pointer hover:border-violet-500/50 transition">
-                <span class="font-semibold text-zinc-200">CapCut Captions</span>
-                <input type="checkbox" id="ed-captions" checked class="w-4 h-4 accent-violet-500">
-              </label>
-              <label class="p-3 rounded-xl bg-[#18181E] border border-zinc-800 flex items-center justify-between cursor-pointer hover:border-violet-500/50 transition">
-                <span class="font-semibold text-zinc-200">Script Elements</span>
-                <input type="checkbox" id="ed-elements" checked class="w-4 h-4 accent-violet-500">
-              </label>
-              <label class="p-3 rounded-xl bg-[#18181E] border border-zinc-800 flex items-center justify-between cursor-pointer hover:border-violet-500/50 transition">
-                <span class="font-semibold text-zinc-200">Retention Bar</span>
-                <input type="checkbox" id="ed-progress-bar" checked class="w-4 h-4 accent-violet-500">
-              </label>
-              <label class="p-3 rounded-xl bg-[#18181E] border border-zinc-800 flex items-center justify-between cursor-pointer hover:border-violet-500/50 transition">
-                <span class="font-semibold text-zinc-200">Smooth Zoom</span>
-                <input type="checkbox" id="ed-zoom" checked class="w-4 h-4 accent-violet-500">
-              </label>
-              <label class="p-3 rounded-xl bg-[#18181E] border border-zinc-800 flex items-center justify-between cursor-pointer hover:border-violet-500/50 transition">
-                <span class="font-semibold text-zinc-200">9:16 Face Crop</span>
-                <input type="checkbox" id="ed-reframe" checked class="w-4 h-4 accent-violet-500">
-              </label>
-              <label class="p-3 rounded-xl bg-[#18181E] border border-zinc-800 flex items-center justify-between cursor-pointer hover:border-violet-500/50 transition">
-                <span class="font-semibold text-zinc-200">Clean Audio</span>
-                <input type="checkbox" id="ed-noise" checked class="w-4 h-4 accent-violet-500">
-              </label>
-              <label class="p-3 rounded-xl bg-[#18181E] border border-zinc-800 flex items-center justify-between cursor-pointer hover:border-violet-500/50 transition">
-                <span class="font-semibold text-zinc-200">Beat-Sync</span>
-                <input type="checkbox" id="ed-beats" checked class="w-4 h-4 accent-violet-500">
-              </label>
-              <label class="p-3 rounded-xl bg-[#18181E] border border-zinc-800 flex items-center justify-between cursor-pointer hover:border-rose-500/50 transition">
-                <span class="font-semibold text-zinc-200">AI Voiceover</span>
-                <input type="checkbox" id="ed-vo" class="w-4 h-4 accent-rose-500">
-              </label>
+            <input type="text" id="ed-custom-hook" placeholder="Optional: Custom AI Voiceover opening hook (leave empty for AI auto-script)..."
+              class="w-full px-4 py-3 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+
+            <button id="btn-render-local-edit" onclick="startLocalVideoEdit()"
+              class="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm tracking-wide shadow-lg glow-indigo flex items-center justify-center space-x-2 transition">
+              <i data-lucide="wand-2" class="w-5 h-5"></i>
+              <span>Edit Video Like CapCut (AI Pro Render)</span>
+            </button>
+
+            <!-- Editor Progress Bar -->
+            <div id="editor-progress-container" class="hidden space-y-2.5 pt-3 border-t border-slate-200 dark:border-zinc-800">
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-700 dark:text-zinc-200 font-semibold flex items-center space-x-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                  <span id="editor-step-desc">Uploading raw video...</span>
+                </span>
+                <span id="editor-progress-pct" class="text-indigo-600 dark:text-indigo-400 font-bold">0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 dark:bg-[#09090B] rounded-full overflow-hidden">
+                <div id="editor-progress-bar" class="h-full bg-gradient-to-r from-indigo-600 to-rose-500 transition-all duration-300" style="width: 0%"></div>
+              </div>
             </div>
           </div>
+        </div>
 
-          <!-- Color Grading, Caption Color & Language -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
-            <div class="p-3.5 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2">
-              <label class="block font-semibold text-zinc-300">Color Grading Preset</label>
-              <select id="ed-color-grade" class="w-full bg-[#09090B] border border-zinc-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-violet-500">
-                <option value="viral">Viral Punch (Vibrant & Sharp)</option>
-                <option value="cinematic">Cinematic Film + Vignette</option>
-                <option value="warm">Warm Golden Tone</option>
-                <option value="cool">Cool Crisp Modern</option>
-                <option value="none">Original Colors</option>
-              </select>
+        <!-- Right 4 Columns: Multi-Channel Publishing Hub -->
+        <div class="lg:col-span-4 space-y-5">
+
+          <!-- Multi-Channel YouTube Manager Card -->
+          <div class="studio-panel rounded-3xl p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center space-x-3">
+                <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/25">
+                  <i data-lucide="youtube" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-slate-900 dark:text-white text-sm">YouTube Multi-Channel</h3>
+                  <p class="text-[11px] text-slate-500 dark:text-zinc-400">Connect up to 5 channels</p>
+                </div>
+              </div>
+              <span id="yt-status-tag" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/25">Checking...</span>
             </div>
-            <div class="p-3.5 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2">
-              <label class="block font-semibold text-zinc-300">Word Highlight Color</label>
-              <select id="ed-caption-color" class="w-full bg-[#09090B] border border-zinc-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-violet-500">
-                <option value="yellow">Neon Yellow (CapCut Classic)</option>
-                <option value="cyan">Electric Cyan</option>
-                <option value="green">Neon Green</option>
-                <option value="rose">Viral Rose</option>
-              </select>
+
+            <div id="yt-channels-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+              <p id="yt-channel-name" class="text-xs text-slate-500 dark:text-zinc-400">Loading connected channels...</p>
             </div>
-            <div class="p-3.5 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2">
-              <label class="block font-semibold text-zinc-300">Caption Language</label>
-              <select id="ed-caption-language" class="w-full bg-[#09090B] border border-zinc-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-violet-500">
-                <option value="auto" selected>Auto (Hinglish for Hindi)</option>
-                <option value="hinglish">Hinglish Only (Roman Hindi)</option>
-                <option value="english">English Only</option>
-              </select>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1" id="yt-buttons-container">
+              <button onclick="connectYouTube()" id="btn-yt-connect"
+                class="py-2.5 px-3 text-xs font-bold rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-zinc-700 transition flex items-center justify-center space-x-1.5">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+                <span>Add Channel</span>
+              </button>
+              <button onclick="toggleYouTubeControllerModal()" id="btn-yt-controller"
+                class="py-2.5 px-3 text-xs font-bold rounded-xl bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 transition flex items-center justify-center space-x-1.5">
+                <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+                <span>Auto-Pilot</span>
+              </button>
             </div>
           </div>
 
-          <label class="p-3 rounded-2xl bg-[#18181E] border border-zinc-800 flex items-center justify-between cursor-pointer text-xs hover:border-violet-500/50 transition">
+          <!-- Facebook Page Card -->
+          <div class="studio-panel rounded-3xl p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center space-x-3">
+                <div class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/25">
+                  <i data-lucide="facebook" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-slate-900 dark:text-white text-sm">Facebook Page Reels</h3>
+                  <p class="text-[11px] text-slate-500 dark:text-zinc-400">Meta Graph API Publishing</p>
+                </div>
+              </div>
+              <span id="fb-status-tag" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700">Not Linked</span>
+            </div>
+
+            <div class="p-3.5 rounded-2xl studio-subcard space-y-3">
+              <p id="fb-page-name" class="text-xs font-semibold text-slate-700 dark:text-zinc-200 truncate">No Page Connected</p>
+              <button onclick="toggleFacebookModal()" 
+                class="w-full py-2.5 px-3 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition flex items-center justify-center space-x-1.5 shadow-sm">
+                <i data-lucide="plug" class="w-3.5 h-3.5"></i>
+                <span>Connect Facebook Page</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Section 3: Rendered Shorts Gallery -->
+      <div id="gallery-section" class="space-y-5">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 dark:border-zinc-800 pb-4">
+          <div class="flex items-center space-x-3">
+            <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/25">
+              <i data-lucide="film" class="w-5 h-5"></i>
+            </div>
             <div>
-              <span class="font-bold text-zinc-200">Auto-Skip Existing Captions</span>
-              <p class="text-[11px] text-zinc-400">Agar video me pehle se captions hain to duplicate captions nahi lagayega</p>
-            </div>
-            <input type="checkbox" id="ed-skip-existing" checked class="w-4 h-4 accent-violet-500">
-          </label>
-
-          <input type="text" id="ed-custom-hook" placeholder="Optional: Custom AI Voiceover opening hook (leave empty for AI auto-script)..."
-            class="w-full px-4 py-3 bg-[#09090B] border border-zinc-800 rounded-2xl text-white text-xs focus:outline-none focus:ring-2 focus:ring-violet-500/40 focus:border-violet-500">
-
-          <button id="btn-render-local-edit" onclick="startLocalVideoEdit()"
-            class="w-full py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-rose-500 hover:from-violet-500 hover:to-rose-400 text-white font-bold text-sm tracking-wide shadow-xl glow-violet flex items-center justify-center space-x-2 transition">
-            <i data-lucide="wand-2" class="w-5 h-5"></i>
-            <span>Edit Video Like CapCut (AI Pro Render)</span>
-          </button>
-
-          <!-- Editor Progress Bar -->
-          <div id="editor-progress-container" class="hidden space-y-2.5 pt-3 border-t border-zinc-800">
-            <div class="flex justify-between items-center text-xs">
-              <span class="text-zinc-200 font-medium flex items-center space-x-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-violet-400"></span>
-                <span id="editor-step-desc">Uploading raw video...</span>
-              </span>
-              <span id="editor-progress-pct" class="text-violet-400 font-bold">0%</span>
-            </div>
-            <div class="w-full h-2.5 bg-[#09090B] rounded-full overflow-hidden border border-zinc-800">
-              <div id="editor-progress-bar" class="h-full bg-gradient-to-r from-violet-500 to-rose-500 transition-all duration-300" style="width: 0%"></div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Rendered Shorts & Reels Gallery</h2>
+              <p class="text-xs text-slate-500 dark:text-zinc-400">Organize by category, select clips to schedule or delete, and publish to any channel</p>
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- Right 4 Columns: Multi-Channel Publishing Hub -->
-      <div class="lg:col-span-4 space-y-5">
-
-        <!-- Multi-Channel YouTube Manager Card -->
-        <div class="glass-panel rounded-3xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2.5 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-500/25">
-                <i data-lucide="youtube" class="w-5 h-5"></i>
-              </div>
-              <div>
-                <h3 class="font-bold text-white text-sm">YouTube Multi-Channel</h3>
-                <p class="text-[11px] text-zinc-400">Connect up to 5 channels</p>
-              </div>
-            </div>
-            <span id="yt-status-tag" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/25">Checking...</span>
-          </div>
-
-          <div id="yt-channels-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
-            <p id="yt-channel-name" class="text-xs text-zinc-400">Loading connected channels...</p>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5 pt-1" id="yt-buttons-container">
-            <button onclick="connectYouTube()" id="btn-yt-connect"
-              class="py-2.5 px-3 text-xs font-bold rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 transition flex items-center justify-center space-x-1.5">
-              <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
-              <span>Add Channel</span>
+          <div class="flex flex-wrap items-center gap-2" id="selection-toolbar">
+            <select id="gallery-category-filter" onchange="renderFilteredClips()" class="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 text-xs font-semibold text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-500">
+              <option value="ALL">All Categories</option>
+              <option value="MrBeast / Entertainment">MrBeast / Entertainment</option>
+              <option value="Motivation">Motivation</option>
+              <option value="Podcast">Podcast</option>
+              <option value="Tech & AI">Tech & AI</option>
+              <option value="Gaming">Gaming</option>
+              <option value="Comedy">Comedy</option>
+              <option value="Pro Edits">Pro Edits</option>
+              <option value="Uncategorized">Uncategorized</option>
+            </select>
+            <label class="flex items-center space-x-2 px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 cursor-pointer text-xs font-semibold text-slate-800 dark:text-zinc-200 select-none">
+              <input type="checkbox" id="select-all-clips-cb" onchange="toggleSelectAllClips(this.checked)" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer">
+              <span>Select All</span>
+            </label>
+            <span id="selected-clips-badge" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800">0 selected</span>
+            <button onclick="openAutoPilotWithSelected()" id="btn-schedule-selected" disabled
+              class="py-2 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition flex items-center space-x-1.5 opacity-50 cursor-not-allowed">
+              <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i>
+              <span id="btn-schedule-selected-text">Schedule Selected (0)</span>
             </button>
-            <button onclick="toggleYouTubeControllerModal()" id="btn-yt-controller"
-              class="py-2.5 px-3 text-xs font-bold rounded-xl bg-violet-600/20 hover:bg-violet-600/30 text-violet-200 border border-violet-500/30 transition flex items-center justify-center space-x-1.5">
-              <i data-lucide="sliders" class="w-3.5 h-3.5 text-violet-400"></i>
-              <span>Auto-Pilot</span>
+            <button onclick="deleteSelectedClips()" id="btn-delete-selected" disabled
+              class="py-2 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition flex items-center space-x-1.5 opacity-50 cursor-not-allowed">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span id="btn-delete-selected-text">Delete Selected (0)</span>
+            </button>
+            <button onclick="loadRenderedClips()" class="px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 border border-slate-300 dark:border-zinc-800 flex items-center space-x-1.5 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh</span>
             </button>
           </div>
         </div>
 
-        <!-- Facebook Page Card -->
-        <div class="glass-panel rounded-3xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2.5 rounded-xl bg-blue-500/15 text-blue-400 border border-blue-500/25">
-                <i data-lucide="facebook" class="w-5 h-5"></i>
-              </div>
-              <div>
-                <h3 class="font-bold text-white text-sm">Facebook Page Reels</h3>
-                <p class="text-[11px] text-zinc-400">Meta Graph API Publishing</p>
-              </div>
-            </div>
-            <span id="fb-status-tag" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-zinc-800 text-zinc-300 border border-zinc-700">Not Linked</span>
+        <!-- Shorts Grid Container -->
+        <div id="clips-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div class="col-span-full py-16 text-center text-slate-500 dark:text-zinc-400 glass-card rounded-3xl border border-dashed border-slate-300 dark:border-zinc-800">
+            <i data-lucide="film" class="w-10 h-10 mx-auto text-slate-400 dark:text-zinc-600 mb-2"></i>
+            <p class="text-sm font-medium">No shorts rendered yet. Paste a YouTube link or upload a local video above!</p>
           </div>
-
-          <div class="p-3.5 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-3">
-            <p id="fb-page-name" class="text-xs font-semibold text-zinc-200 truncate">No Page Connected</p>
-            <button onclick="toggleFacebookModal()" 
-              class="w-full py-2.5 px-3 text-xs font-bold rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-200 border border-blue-500/30 transition flex items-center justify-center space-x-1.5 glow-fb">
-              <i data-lucide="plug" class="w-3.5 h-3.5"></i>
-              <span>Connect Facebook Page</span>
-            </button>
-          </div>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- Section 3: Rendered Shorts Gallery -->
-    <div id="gallery-section" class="space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
-        <div class="flex items-center space-x-3">
-          <div class="p-2.5 rounded-xl bg-violet-500/15 text-violet-400 border border-violet-500/25">
-            <i data-lucide="film" class="w-5 h-5"></i>
-          </div>
-          <div>
-            <h2 class="text-lg sm:text-xl font-extrabold text-white">Rendered Shorts & Reels Gallery</h2>
-            <p class="text-xs text-zinc-400">Tick clips to schedule by category sequence, preview, or publish to any channel</p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2.5" id="selection-toolbar">
-          <select id="gallery-category-filter" onchange="renderFilteredClips()" class="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-200 focus:outline-none focus:border-violet-500">
-            <option value="ALL">All Categories</option>
-            <option value="MrBeast / Entertainment">MrBeast / Entertainment</option>
-            <option value="Motivation">Motivation</option>
-            <option value="Podcast">Podcast</option>
-            <option value="Tech & AI">Tech & AI</option>
-            <option value="Gaming">Gaming</option>
-            <option value="Comedy">Comedy</option>
-            <option value="Pro Edits">Pro Edits</option>
-            <option value="Uncategorized">Uncategorized</option>
-          </select>
-          <label class="flex items-center space-x-2 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 cursor-pointer text-xs font-semibold text-zinc-200 hover:border-zinc-700 select-none">
-            <input type="checkbox" id="select-all-clips-cb" onchange="toggleSelectAllClips(this.checked)" class="w-4 h-4 accent-violet-500 rounded cursor-pointer">
-            <span>Select All</span>
-          </label>
-          <span id="selected-clips-badge" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800">0 selected</span>
-          <button onclick="openAutoPilotWithSelected()" id="btn-schedule-selected" disabled
-            class="py-2 px-4 rounded-xl bg-gradient-to-r from-violet-600 to-rose-500 text-white text-xs font-bold shadow-lg transition flex items-center space-x-1.5 opacity-50 cursor-not-allowed">
-            <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i>
-            <span id="btn-schedule-selected-text">Schedule Selected (0)</span>
-          </button>
-          <button onclick="deleteSelectedClips()" id="btn-delete-selected" disabled
-            class="py-2 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md transition flex items-center space-x-1.5 opacity-50 cursor-not-allowed">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-            <span id="btn-delete-selected-text">Delete Selected (0)</span>
-          </button>
-          <button onclick="loadRenderedClips()" class="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-zinc-200 border border-zinc-800 flex items-center space-x-1.5 transition">
-            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-            <span>Refresh</span>
-          </button>
         </div>
       </div>
-
-      <!-- Shorts Grid Container -->
-      <div id="clips-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-        <div class="col-span-full py-16 text-center text-zinc-400 glass-card rounded-3xl border border-dashed border-zinc-800">
-          <i data-lucide="film" class="w-10 h-10 mx-auto text-zinc-600 mb-2"></i>
-          <p class="text-sm font-medium">No shorts rendered yet. Paste a YouTube link or upload a local video above!</p>
-        </div>
-      </div>
-    </div>
 
     </main>
   </div><!-- End App Shell -->
 
   <!-- Video Preview Modal (9:16 Aspect) -->
-  <div id="video-modal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md hidden items-center justify-center p-4">
-    <div class="relative max-w-sm w-full bg-[#121216] border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl">
+  <div id="video-modal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="relative max-w-sm w-full bg-slate-950 border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl">
       <button onclick="closeVideoModal()" class="absolute top-3 right-3 z-10 p-2 rounded-full bg-black/75 hover:bg-black text-white border border-white/10 transition">
         <i data-lucide="x" class="w-4 h-4"></i>
       </button>
@@ -554,57 +535,57 @@
   </div>
 
   <!-- Facebook Connect Modal -->
-  <div id="fb-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+  <div id="fb-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
     <div class="max-w-md w-full glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
-      <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
-        <h3 class="text-base font-bold text-white flex items-center space-x-2">
-          <i data-lucide="facebook" class="w-5 h-5 text-blue-500"></i>
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-4">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+          <i data-lucide="facebook" class="w-5 h-5 text-blue-600"></i>
           <span>Connect Facebook Page</span>
         </h3>
-        <button onclick="toggleFacebookModal()" class="text-zinc-400 hover:text-white">
+        <button onclick="toggleFacebookModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-zinc-200 mb-1.5">Facebook Page ID</label>
+          <label class="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1.5">Facebook Page ID</label>
           <input type="text" id="fb-page-id" placeholder="e.g. 10982348572..." 
-            class="w-full px-4 py-2.5 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-sm focus:outline-none focus:border-blue-500">
-          <p class="text-[11px] text-zinc-400 mt-1">Found in Facebook Page &gt; Settings &gt; Page Transparency</p>
+            class="w-full px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-500">
+          <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">Found in Facebook Page &gt; Settings &gt; Page Transparency</p>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-zinc-200 mb-1.5">Page Access Token</label>
+          <label class="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1.5">Page Access Token</label>
           <input type="password" id="fb-access-token" placeholder="EAAB..." 
-            class="w-full px-4 py-2.5 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-sm focus:outline-none focus:border-blue-500">
-          <p class="text-[11px] text-zinc-400 mt-1">Generated via Meta Graph API Explorer</p>
+            class="w-full px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-500">
+          <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">Generated via Meta Graph API Explorer</p>
         </div>
 
         <button onclick="testFacebookConnection()" id="btn-test-fb"
-          class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-100 border border-zinc-700 flex items-center justify-center space-x-1.5">
-          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+          class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-bold text-slate-800 dark:text-zinc-100 border border-slate-300 dark:border-zinc-700 flex items-center justify-center space-x-1.5">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
           <span>Test Token & Page Name</span>
         </button>
         <p id="fb-test-result" class="text-xs text-center hidden"></p>
       </div>
 
-      <div class="flex justify-end space-x-3 pt-4 border-t border-zinc-800">
-        <button onclick="toggleFacebookModal()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-semibold hover:bg-zinc-700">Cancel</button>
-        <button onclick="saveFacebookSettings()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/25">Save Connection</button>
+      <div class="flex justify-end space-x-3 pt-4 border-t border-slate-200 dark:border-zinc-800">
+        <button onclick="toggleFacebookModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-zinc-700">Cancel</button>
+        <button onclick="saveFacebookSettings()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md">Save Connection</button>
       </div>
     </div>
   </div>
 
   <!-- Settings & Gemini API Keys Modal -->
-  <div id="settings-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="max-w-lg w-full glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
-      <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
-        <h3 class="text-base font-bold text-white flex items-center space-x-2">
-          <i data-lucide="key-round" class="w-5 h-5 text-violet-400"></i>
+  <div id="settings-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="max-w-lg w-full glass-panel rounded-3xl p-6 sm:p-7 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-4">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+          <i data-lucide="key-round" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
           <span>API Keys & Studio Settings</span>
         </h3>
-        <button onclick="toggleSettingsModal()" class="text-zinc-400 hover:text-white">
+        <button onclick="toggleSettingsModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
@@ -612,40 +593,40 @@
       <div class="space-y-4">
         <div>
           <div class="flex justify-between items-center mb-1">
-            <label class="text-xs font-semibold text-zinc-200">Backend API URL</label>
-            <span class="text-[10px] text-violet-300 font-semibold">Localhost or Render Cloud</span>
+            <label class="text-xs font-bold text-slate-700 dark:text-zinc-200">Backend API URL</label>
+            <span class="text-[10px] text-indigo-600 dark:text-indigo-300 font-semibold">Localhost or Render Cloud</span>
           </div>
           <input type="text" id="settings-backend-url" placeholder="https://youtube-cliper.onrender.com" 
-            class="w-full px-4 py-2.5 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs focus:outline-none focus:border-violet-500">
+            class="w-full px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-indigo-500">
         </div>
 
         <div>
           <div class="flex justify-between items-center mb-1">
-            <label class="text-xs font-semibold text-zinc-200">Primary Gemini API Key</label>
-            <span class="text-[10px] text-emerald-400 font-semibold">Primary Brain</span>
+            <label class="text-xs font-bold text-slate-700 dark:text-zinc-200">Primary Gemini API Key</label>
+            <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Primary Brain</span>
           </div>
           <div class="flex space-x-2">
             <input type="password" id="settings-gemini-key" placeholder="AIza..." 
-              class="flex-1 px-4 py-2.5 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-sm focus:outline-none focus:border-violet-500">
-            <button onclick="testKey('primary')" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-100 border border-zinc-700">Test</button>
+              class="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:border-indigo-500">
+            <button onclick="testKey('primary')" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-bold text-slate-800 dark:text-zinc-100 border border-slate-300 dark:border-zinc-700">Test</button>
           </div>
         </div>
 
         <div>
           <div class="flex justify-between items-center mb-1">
-            <label class="text-xs font-semibold text-zinc-200">Backup Gemini API Key (Auto-Failover)</label>
-            <span class="text-[10px] text-amber-400 font-semibold">Fallback Key</span>
+            <label class="text-xs font-bold text-slate-700 dark:text-zinc-200">Backup Gemini API Key (Auto-Failover)</label>
+            <span class="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">Fallback Key</span>
           </div>
           <div class="flex space-x-2">
             <input type="password" id="settings-gemini-key-backup" placeholder="Second API Key for fallback..." 
-              class="flex-1 px-4 py-2.5 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-sm focus:outline-none focus:border-violet-500">
-            <button onclick="testKey('backup')" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-100 border border-zinc-700">Test</button>
+              class="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:border-indigo-500">
+            <button onclick="testKey('backup')" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-bold text-slate-800 dark:text-zinc-100 border border-slate-300 dark:border-zinc-700">Test</button>
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-zinc-200 mb-1">Default AI Voice</label>
-          <select id="settings-tts-voice" class="w-full px-4 py-2.5 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs focus:outline-none focus:border-violet-500">
+          <label class="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Default AI Voice</label>
+          <select id="settings-tts-voice" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-indigo-500">
             <option value="en-US-ChristopherNeural">Deep Male (Christopher - English)</option>
             <option value="en-US-GuyNeural">Energetic Male (Guy - English)</option>
             <option value="en-US-JennyNeural">Engaging Female (Jenny - English)</option>
@@ -654,61 +635,61 @@
           </select>
         </div>
 
-        <div class="p-3.5 rounded-2xl bg-[#18181E] border border-zinc-800 space-y-2">
+        <div class="p-3.5 rounded-2xl studio-subcard space-y-2">
           <div class="flex justify-between items-center">
-            <label class="text-xs font-semibold text-zinc-200">YouTube cookies.txt (Cloud Bot-Block Fix)</label>
-            <span class="text-[10px] text-amber-400 font-semibold">For Render Cloud</span>
+            <label class="text-xs font-bold text-slate-800 dark:text-zinc-200">YouTube cookies.txt (1080p + Cloud Anti-Bot)</label>
+            <span class="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">Recommended</span>
           </div>
           <div class="flex items-center space-x-2">
-            <input type="file" id="settings-cookies-file" accept=".txt" class="flex-1 text-xs text-zinc-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-violet-600/20 file:text-violet-300">
-            <button type="button" onclick="uploadCookiesFile()" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-100 border border-zinc-700 shrink-0">Upload</button>
+            <input type="file" id="settings-cookies-file" accept=".txt" class="flex-1 text-xs text-slate-600 dark:text-zinc-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white">
+            <button type="button" onclick="uploadCookiesFile()" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-zinc-800 hover:bg-slate-300 dark:hover:bg-zinc-700 text-xs font-bold text-slate-800 dark:text-zinc-100 shrink-0">Upload</button>
           </div>
-          <p class="text-[11px] text-zinc-400">Agar deployed site par YouTube "Sign in / Bot detection" error de, to browser extension ("Get cookies.txt LOCALLY") se export karke yahan upload karein.</p>
+          <p class="text-[11px] text-slate-500 dark:text-zinc-400">Browser extension ("Get cookies.txt LOCALLY") se export karke upload karein taaki 1080p + Hindi audio tracks unblock hon.</p>
         </div>
       </div>
 
-      <div class="flex justify-end space-x-3 pt-4 border-t border-zinc-800">
-        <button onclick="toggleSettingsModal()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-semibold hover:bg-zinc-700">Cancel</button>
-        <button onclick="saveAllSettings()" class="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold shadow-lg shadow-violet-600/25">Save All Keys</button>
+      <div class="flex justify-end space-x-3 pt-4 border-t border-slate-200 dark:border-zinc-800">
+        <button onclick="toggleSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-zinc-700">Cancel</button>
+        <button onclick="saveAllSettings()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md">Save All Keys</button>
       </div>
     </div>
   </div>
 
   <!-- YouTube Connect & Secret Upload Modal -->
-  <div id="yt-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="max-w-md w-full glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
-      <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
-        <h3 class="text-base font-bold text-white flex items-center space-x-2">
-          <i data-lucide="youtube" class="w-5 h-5 text-rose-500"></i>
+  <div id="yt-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="max-w-md w-full glass-panel rounded-3xl p-6 sm:p-7 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-4">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+          <i data-lucide="youtube" class="w-5 h-5 text-rose-600"></i>
           <span>YouTube Multi-Channel Setup</span>
         </h3>
-        <button onclick="toggleYouTubeModal()" class="text-zinc-400 hover:text-white">
+        <button onclick="toggleYouTubeModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
       <div class="space-y-4">
-        <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 space-y-1">
+        <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-xs text-amber-800 dark:text-amber-200 space-y-1">
           <p class="font-bold flex items-center space-x-1.5">
-            <i data-lucide="info" class="w-4 h-4 text-amber-400"></i>
+            <i data-lucide="info" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
             <span>Optional Feature</span>
           </p>
-          <p class="text-[11px] text-amber-200/80">Clips banana aur download karna bina YouTube connect kiye bhi 100% chalega. Yeh sirf automatic upload/schedule karne ke liye hai.</p>
+          <p class="text-[11px]">Clips banana aur download karna bina YouTube connect kiye bhi 100% chalega. Yeh sirf automatic upload/schedule karne ke liye hai.</p>
         </div>
 
-        <div class="space-y-3 text-xs text-zinc-200">
+        <div class="space-y-3 text-xs text-slate-700 dark:text-zinc-200">
           <div class="flex space-x-2.5">
-            <span class="w-5 h-5 rounded-full bg-zinc-800 text-rose-400 font-bold flex items-center justify-center text-[10px] shrink-0 border border-zinc-700">1</span>
-            <p><a href="https://console.cloud.google.com/" target="_blank" class="text-rose-400 hover:underline font-semibold">Google Cloud Console</a> par jakar <strong>YouTube Data API v3</strong> enable karein aur <strong>OAuth Client ID (Desktop App)</strong> download karein.</p>
+            <span class="w-5 h-5 rounded-full bg-slate-100 dark:bg-zinc-800 text-rose-600 font-bold flex items-center justify-center text-[10px] shrink-0 border border-slate-300 dark:border-zinc-700">1</span>
+            <p><a href="https://console.cloud.google.com/" target="_blank" class="text-indigo-600 dark:text-indigo-400 hover:underline font-bold">Google Cloud Console</a> par jakar <strong>YouTube Data API v3</strong> enable karein aur <strong>OAuth Client ID (Desktop App)</strong> download karein.</p>
           </div>
 
           <div class="flex space-x-2.5">
-            <span class="w-5 h-5 rounded-full bg-zinc-800 text-rose-400 font-bold flex items-center justify-center text-[10px] shrink-0 border border-zinc-700">2</span>
+            <span class="w-5 h-5 rounded-full bg-slate-100 dark:bg-zinc-800 text-rose-600 font-bold flex items-center justify-center text-[10px] shrink-0 border border-slate-300 dark:border-zinc-700">2</span>
             <div class="space-y-2 flex-1">
               <p>Downloaded <strong>client_secret.json</strong> file yahan upload karein:</p>
               <input type="file" id="yt-secret-file" accept=".json" 
-                class="w-full text-xs text-zinc-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-600/20 file:text-rose-300 hover:file:bg-rose-600/30 file:cursor-pointer">
-              <button onclick="uploadClientSecretFile()" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 font-semibold flex items-center justify-center space-x-1.5">
+                class="w-full text-xs text-slate-600 dark:text-zinc-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-600 file:text-white cursor-pointer">
+              <button onclick="uploadClientSecretFile()" class="w-full py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 border border-slate-300 dark:border-zinc-700 font-bold flex items-center justify-center space-x-1.5">
                 <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
                 <span>Upload client_secret.json</span>
               </button>
@@ -716,21 +697,21 @@
           </div>
 
           <div class="flex space-x-2.5 pt-2">
-            <span class="w-5 h-5 rounded-full bg-zinc-800 text-rose-400 font-bold flex items-center justify-center text-[10px] shrink-0 border border-zinc-700">3</span>
+            <span class="w-5 h-5 rounded-full bg-slate-100 dark:bg-zinc-800 text-rose-600 font-bold flex items-center justify-center text-[10px] shrink-0 border border-slate-300 dark:border-zinc-700">3</span>
             <div class="flex-1 space-y-2.5">
               <div>
                 <p class="mb-2">Localhost par Google se connect karein:</p>
                 <button onclick="launchGoogleAuth()" id="btn-launch-auth"
-                  class="w-full py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-500 text-white font-bold tracking-wide shadow-lg glow-btn flex items-center justify-center space-x-1.5">
+                  class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold tracking-wide shadow-md flex items-center justify-center space-x-1.5">
                   <i data-lucide="log-in" class="w-4 h-4"></i>
                   <span>Authorize with Google (Localhost)</span>
                 </button>
               </div>
-              <div class="p-3 rounded-xl bg-[#18181E] border border-zinc-800 space-y-2">
-                <p class="text-[11px] text-zinc-300 font-semibold">Cloud Deployment (Render/Vercel)? Upload <code class="text-violet-300">token.json</code> directly:</p>
+              <div class="p-3 rounded-xl studio-subcard space-y-2">
+                <p class="text-[11px] text-slate-700 dark:text-zinc-300 font-bold">Cloud Deployment (Render/Vercel)? Upload <code class="text-indigo-600 dark:text-indigo-300">token.json</code> directly:</p>
                 <div class="flex items-center space-x-2">
-                  <input type="file" id="yt-token-file" accept=".json" class="flex-1 text-[11px] text-zinc-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-violet-600/20 file:text-violet-300">
-                  <button type="button" onclick="uploadTokenFile()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 text-[11px] font-bold shrink-0">Sync Token</button>
+                  <input type="file" id="yt-token-file" accept=".json" class="flex-1 text-[11px] text-slate-600 dark:text-zinc-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-600 file:text-white">
+                  <button type="button" onclick="uploadTokenFile()" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-zinc-800 hover:bg-slate-300 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 text-[11px] font-bold shrink-0">Sync Token</button>
                 </div>
               </div>
             </div>
@@ -741,125 +722,118 @@
   </div>
 
   <!-- YouTube Auto-Pilot & Batch Scheduling Controller Modal -->
-  <div id="yt-controller-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+  <div id="yt-controller-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
     <div class="max-w-lg w-full glass-panel rounded-3xl p-6 sm:p-7 space-y-5 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
-        <h3 class="text-base font-bold text-white flex items-center space-x-2">
-          <i data-lucide="sliders" class="w-5 h-5 text-violet-400"></i>
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-4">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+          <i data-lucide="sliders" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
           <span>YouTube Auto-Pilot Controller</span>
         </h3>
-        <button onclick="toggleYouTubeControllerModal()" class="text-zinc-400 hover:text-white">
+        <button onclick="toggleYouTubeControllerModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <div class="space-y-4 text-xs text-zinc-200">
-        <!-- Target Scope Banner -->
-        <div id="autopilot-scope-banner" class="flex items-center justify-between p-3 rounded-2xl bg-[#18181E] border border-zinc-800">
+      <div class="space-y-4 text-xs text-slate-700 dark:text-zinc-200">
+        <div id="autopilot-scope-banner" class="flex items-center justify-between p-3 rounded-2xl studio-subcard">
           <div class="flex items-center space-x-2">
-            <i data-lucide="layers" class="w-4 h-4 text-violet-400"></i>
-            <span class="text-xs font-semibold text-white">Target Scope:</span>
-            <span id="autopilot-target-info" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30">All Clips</span>
+            <i data-lucide="layers" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+            <span class="text-xs font-bold text-slate-800 dark:text-white">Target Scope:</span>
+            <span id="autopilot-target-info" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">All Clips</span>
           </div>
-          <span id="autopilot-scope-hint" class="text-[10px] text-zinc-400">Sequence-locked</span>
+          <span id="autopilot-scope-hint" class="text-[10px] text-slate-500 dark:text-zinc-400">Sequence-locked</span>
         </div>
 
-        <!-- Target Channel Selector -->
         <div class="space-y-1.5">
-          <label class="block font-semibold text-white">Target YouTube Channel</label>
-          <select id="yt-target-channel-select" class="w-full px-4 py-2.5 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs focus:outline-none focus:border-violet-500">
+          <label class="block font-bold text-slate-800 dark:text-white">Target YouTube Channel</label>
+          <select id="yt-target-channel-select" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-indigo-500">
             <option value="">Default Connected Channel</option>
           </select>
         </div>
 
-        <!-- 2X Views Channel & Niche Optimizer Section -->
-        <div class="p-3.5 rounded-2xl bg-violet-950/20 border border-violet-500/25 space-y-2.5">
+        <div class="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-500/25 space-y-2.5">
           <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-1.5">
-              <span class="text-base">🔥</span>
-              <span class="font-bold text-white text-xs">2X Views Niche Optimizer</span>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">2X CTR</span>
+            <span class="font-bold text-slate-900 dark:text-white text-xs">🔥 2X Views Niche Optimizer</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">2X CTR</span>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-            <button type="button" onclick="applyNichePreset('mrbeast')" class="niche-preset-btn p-2 rounded-xl bg-[#09090B] border border-zinc-800 hover:border-violet-500 text-left transition flex items-center space-x-2">
+            <button type="button" onclick="applyNichePreset('mrbeast')" class="niche-preset-btn p-2 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800 hover:border-indigo-500 text-left transition flex items-center space-x-2">
               <span class="text-base">💥</span>
               <div class="min-w-0">
-                <p class="text-xs font-bold text-white truncate">MrBeast Style</p>
-                <p class="text-[10px] text-zinc-400 truncate">Challenges</p>
+                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">MrBeast Style</p>
+                <p class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">Challenges</p>
               </div>
             </button>
-            <button type="button" onclick="applyNichePreset('motivation')" class="niche-preset-btn p-2 rounded-xl bg-[#09090B] border border-zinc-800 hover:border-violet-500 text-left transition flex items-center space-x-2">
+            <button type="button" onclick="applyNichePreset('motivation')" class="niche-preset-btn p-2 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800 hover:border-indigo-500 text-left transition flex items-center space-x-2">
               <span class="text-base">🧠</span>
               <div class="min-w-0">
-                <p class="text-xs font-bold text-white truncate">Motivation</p>
-                <p class="text-[10px] text-zinc-400 truncate">Mindset</p>
+                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">Motivation</p>
+                <p class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">Mindset</p>
               </div>
             </button>
-            <button type="button" onclick="applyNichePreset('podcast')" class="niche-preset-btn p-2 rounded-xl bg-[#09090B] border border-zinc-800 hover:border-violet-500 text-left transition flex items-center space-x-2">
+            <button type="button" onclick="applyNichePreset('podcast')" class="niche-preset-btn p-2 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800 hover:border-indigo-500 text-left transition flex items-center space-x-2">
               <span class="text-base">🎙️</span>
               <div class="min-w-0">
-                <p class="text-xs font-bold text-white truncate">Podcasts</p>
-                <p class="text-[10px] text-zinc-400 truncate">Deep Talks</p>
+                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">Podcasts</p>
+                <p class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">Deep Talks</p>
               </div>
             </button>
-            <button type="button" onclick="applyNichePreset('tech')" class="niche-preset-btn p-2 rounded-xl bg-[#09090B] border border-zinc-800 hover:border-violet-500 text-left transition flex items-center space-x-2">
+            <button type="button" onclick="applyNichePreset('tech')" class="niche-preset-btn p-2 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800 hover:border-indigo-500 text-left transition flex items-center space-x-2">
               <span class="text-base">🤖</span>
               <div class="min-w-0">
-                <p class="text-xs font-bold text-white truncate">Tech & AI</p>
-                <p class="text-[10px] text-zinc-400 truncate">AI Tools</p>
+                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">Tech & AI</p>
+                <p class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">AI Tools</p>
               </div>
             </button>
-            <button type="button" onclick="applyNichePreset('gaming')" class="niche-preset-btn p-2 rounded-xl bg-[#09090B] border border-zinc-800 hover:border-violet-500 text-left transition flex items-center space-x-2">
+            <button type="button" onclick="applyNichePreset('gaming')" class="niche-preset-btn p-2 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800 hover:border-indigo-500 text-left transition flex items-center space-x-2">
               <span class="text-base">🎮</span>
               <div class="min-w-0">
-                <p class="text-xs font-bold text-white truncate">Gaming</p>
-                <p class="text-[10px] text-zinc-400 truncate">Highlights</p>
+                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">Gaming</p>
+                <p class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">Highlights</p>
               </div>
             </button>
-            <button type="button" onclick="applyNichePreset('comedy')" class="niche-preset-btn p-2 rounded-xl bg-[#09090B] border border-zinc-800 hover:border-violet-500 text-left transition flex items-center space-x-2">
+            <button type="button" onclick="applyNichePreset('comedy')" class="niche-preset-btn p-2 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800 hover:border-indigo-500 text-left transition flex items-center space-x-2">
               <span class="text-base">😂</span>
               <div class="min-w-0">
-                <p class="text-xs font-bold text-white truncate">Comedy</p>
-                <p class="text-[10px] text-zinc-400 truncate">Skits & Fun</p>
+                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">Comedy</p>
+                <p class="text-[10px] text-slate-500 dark:text-zinc-400 truncate">Skits & Fun</p>
               </div>
             </button>
           </div>
 
           <div class="pt-1 flex space-x-2">
             <input type="text" id="custom-niche-input" placeholder="Or custom topic (e.g. Cricket, Crypto)..."
-              class="flex-1 px-3 py-2 bg-[#09090B] border border-zinc-800 rounded-xl text-white text-xs focus:outline-none focus:border-violet-500">
+              class="flex-1 px-3 py-2 bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-indigo-500">
             <button type="button" onclick="analyzeCustomNiche()" id="btn-custom-niche"
-              class="px-3.5 py-2 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 text-violet-200 border border-violet-500/30 text-xs font-bold flex items-center space-x-1 shrink-0 transition">
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center space-x-1 shrink-0 transition">
               <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
               <span>AI 2X Analyze</span>
             </button>
           </div>
 
-          <div id="niche-strategy-tip" class="hidden p-2.5 rounded-xl bg-[#09090B] border border-emerald-500/30 text-[11px] text-zinc-300 space-y-1">
-            <p class="text-emerald-400 font-bold flex items-center space-x-1">
+          <div id="niche-strategy-tip" class="hidden p-2.5 rounded-xl bg-white dark:bg-[#09090B] border border-emerald-300 dark:border-emerald-500/30 text-[11px] text-slate-700 dark:text-zinc-300 space-y-1">
+            <p class="text-emerald-600 dark:text-emerald-400 font-bold flex items-center space-x-1">
               <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
               <span id="niche-applied-title">Preset Applied</span>
             </p>
-            <p id="niche-strategy-text" class="text-zinc-300 leading-snug"></p>
+            <p id="niche-strategy-text" class="leading-snug"></p>
           </div>
         </div>
 
-        <!-- Daily Posting Target -->
         <div class="space-y-1.5">
-          <label class="block font-semibold text-white">Daily Upload Target</label>
+          <label class="block font-bold text-slate-800 dark:text-white">Daily Upload Target</label>
           <div class="grid grid-cols-4 gap-2">
-            <button type="button" onclick="setDailyTarget(1)" class="yt-target-btn py-2 rounded-xl bg-zinc-800 border border-zinc-700 font-bold text-center hover:border-violet-500 transition" data-target="1">1 Short/day</button>
-            <button type="button" onclick="setDailyTarget(2)" class="yt-target-btn py-2 rounded-xl bg-rose-600/30 border border-rose-500 text-rose-300 font-bold text-center" data-target="2">2 Shorts/day</button>
-            <button type="button" onclick="setDailyTarget(3)" class="yt-target-btn py-2 rounded-xl bg-zinc-800 border border-zinc-700 font-bold text-center hover:border-violet-500 transition" data-target="3">3 Shorts/day</button>
-            <button type="button" onclick="setDailyTarget(5)" class="yt-target-btn py-2 rounded-xl bg-zinc-800 border border-zinc-700 font-bold text-center hover:border-violet-500 transition" data-target="5">5 Shorts/day</button>
+            <button type="button" onclick="setDailyTarget(1)" class="yt-target-btn py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 font-bold text-center hover:border-indigo-500 transition" data-target="1">1 Short/day</button>
+            <button type="button" onclick="setDailyTarget(2)" class="yt-target-btn py-2 rounded-xl bg-indigo-600 text-white border border-indigo-600 font-bold text-center" data-target="2">2 Shorts/day</button>
+            <button type="button" onclick="setDailyTarget(3)" class="yt-target-btn py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 font-bold text-center hover:border-indigo-500 transition" data-target="3">3 Shorts/day</button>
+            <button type="button" onclick="setDailyTarget(5)" class="yt-target-btn py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 font-bold text-center hover:border-indigo-500 transition" data-target="5">5 Shorts/day</button>
           </div>
         </div>
 
         <div class="space-y-1.5">
-          <label class="block font-semibold text-white">Timing Strategy (Peak Engagement)</label>
-          <select id="yt-timing-strategy" class="w-full px-4 py-2.5 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+          <label class="block font-bold text-slate-800 dark:text-white">Timing Strategy (Peak Engagement)</label>
+          <select id="yt-timing-strategy" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
             <option value="peak">Peak Hours (10:00 AM, 02:00 PM, 06:00 PM, 09:00 PM)</option>
             <option value="evening">Prime Evenings Only (05:00 PM, 07:00 PM, 09:00 PM)</option>
             <option value="spaced4">Every 4 Hours Auto-Spacing</option>
@@ -868,14 +842,14 @@
         </div>
 
         <div class="space-y-1.5">
-          <label class="block font-semibold text-white">Schedule Start Date & Time</label>
-          <input type="datetime-local" id="yt-start-datetime" class="w-full px-4 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+          <label class="block font-bold text-slate-800 dark:text-white">Schedule Start Date & Time</label>
+          <input type="datetime-local" id="yt-start-datetime" class="w-full px-4 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block font-semibold text-white mb-1">Upload Mode</label>
-            <select id="yt-default-privacy" class="w-full px-3 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+            <label class="block font-bold text-slate-800 dark:text-white mb-1">Upload Mode</label>
+            <select id="yt-default-privacy" class="w-full px-3 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
               <option value="scheduled">Scheduled (Private until time)</option>
               <option value="public">Instant Public</option>
               <option value="unlisted">Unlisted</option>
@@ -883,8 +857,8 @@
             </select>
           </div>
           <div>
-            <label class="block font-semibold text-white mb-1">Category</label>
-            <select id="yt-default-category" class="w-full px-3 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+            <label class="block font-bold text-slate-800 dark:text-white mb-1">Category</label>
+            <select id="yt-default-category" class="w-full px-3 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
               <option value="24">Entertainment</option>
               <option value="23">Comedy</option>
               <option value="22">People & Blogs</option>
@@ -896,58 +870,58 @@
         </div>
 
         <div class="space-y-1">
-          <label class="block font-semibold text-white">Default Viral Tags / Hashtags</label>
-          <input type="text" id="yt-default-tags" value="#Shorts #Viral #Trending #Reels #YouTubeShorts" class="w-full px-4 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+          <label class="block font-bold text-slate-800 dark:text-white">Default Viral Tags / Hashtags</label>
+          <input type="text" id="yt-default-tags" value="#Shorts #Viral #Trending #Reels #YouTubeShorts" class="w-full px-4 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
         </div>
 
-        <div class="pt-4 border-t border-zinc-800 space-y-2">
+        <div class="pt-4 border-t border-slate-200 dark:border-zinc-800 space-y-2">
           <button type="button" onclick="autoScheduleAllRenderedClips()" id="btn-auto-schedule-all"
-            class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-violet-600 to-rose-500 hover:from-violet-500 hover:to-rose-400 text-white font-bold tracking-wide shadow-xl flex items-center justify-center space-x-2 transition glow-violet">
+            class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold tracking-wide shadow-md flex items-center justify-center space-x-2 transition glow-indigo">
             <i data-lucide="zap" class="w-4 h-4"></i>
             <span id="btn-auto-schedule-text">Auto-Schedule Sequence Now</span>
           </button>
-          <p id="btn-auto-schedule-hint" class="text-[11px] text-center text-zinc-400">Selected clips sequentially chosen time slots par schedule hongi.</p>
+          <p id="btn-auto-schedule-hint" class="text-[11px] text-center text-slate-500 dark:text-zinc-400">Selected clips sequentially chosen time slots par schedule hongi.</p>
         </div>
       </div>
     </div>
   </div>
 
   <!-- Single Clip Schedule & Publish Modal -->
-  <div id="clip-schedule-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+  <div id="clip-schedule-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
     <div class="max-w-md w-full glass-panel rounded-3xl p-6 space-y-5">
-      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
-        <h3 class="text-sm font-bold text-white flex items-center space-x-2">
-          <i data-lucide="youtube" class="w-4 h-4 text-rose-500"></i>
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-3">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+          <i data-lucide="youtube" class="w-4 h-4 text-rose-600"></i>
           <span>Publish & Schedule YouTube Short</span>
         </h3>
-        <button onclick="closeClipScheduleModal()" class="text-zinc-400 hover:text-white">
+        <button onclick="closeClipScheduleModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
       <input type="hidden" id="single-clip-filename">
 
-      <div class="space-y-3 text-xs text-zinc-200">
+      <div class="space-y-3 text-xs text-slate-700 dark:text-zinc-200">
         <div>
-          <label class="block font-semibold text-white mb-1">Upload to YouTube Channel</label>
-          <select id="single-clip-channel-select" class="w-full px-3 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+          <label class="block font-bold text-slate-800 dark:text-white mb-1">Upload to YouTube Channel</label>
+          <select id="single-clip-channel-select" class="w-full px-3 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
             <option value="">Default Connected Channel</option>
           </select>
         </div>
         <div>
-          <label class="block font-semibold text-white mb-1">Title (Max 100 chars)</label>
-          <input type="text" id="single-clip-title" class="w-full px-3 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs focus:outline-none focus:border-violet-500">
+          <label class="block font-bold text-slate-800 dark:text-white mb-1">Title (Max 100 chars)</label>
+          <input type="text" id="single-clip-title" class="w-full px-3 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-indigo-500">
         </div>
 
         <div>
-          <label class="block font-semibold text-white mb-1">Description & Hashtags</label>
-          <textarea id="single-clip-desc" rows="3" class="w-full px-3 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs focus:outline-none focus:border-violet-500"></textarea>
+          <label class="block font-bold text-slate-800 dark:text-white mb-1">Description & Hashtags</label>
+          <textarea id="single-clip-desc" rows="3" class="w-full px-3 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-indigo-500"></textarea>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block font-semibold text-white mb-1">Publish Mode</label>
-            <select id="single-clip-mode" onchange="toggleSingleScheduleTime(this.value)" class="w-full px-3 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+            <label class="block font-bold text-slate-800 dark:text-white mb-1">Publish Mode</label>
+            <select id="single-clip-mode" onchange="toggleSingleScheduleTime(this.value)" class="w-full px-3 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
               <option value="schedule">Schedule for Later</option>
               <option value="public">Publish Now (Public)</option>
               <option value="unlisted">Unlisted</option>
@@ -955,8 +929,8 @@
             </select>
           </div>
           <div>
-            <label class="block font-semibold text-white mb-1">Category</label>
-            <select id="single-clip-category" class="w-full px-3 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+            <label class="block font-bold text-slate-800 dark:text-white mb-1">Category</label>
+            <select id="single-clip-category" class="w-full px-3 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
               <option value="24">Entertainment</option>
               <option value="23">Comedy</option>
               <option value="22">People & Blogs</option>
@@ -967,19 +941,19 @@
         </div>
 
         <div id="single-clip-time-container" class="space-y-1">
-          <label class="block font-semibold text-white">Publish Date & Time (Local Time)</label>
-          <input type="datetime-local" id="single-clip-datetime" class="w-full px-3 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+          <label class="block font-bold text-slate-800 dark:text-white">Publish Date & Time (Local Time)</label>
+          <input type="datetime-local" id="single-clip-datetime" class="w-full px-3 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
         </div>
 
         <div class="space-y-1">
-          <label class="block font-semibold text-white">Tags (Comma-separated)</label>
-          <input type="text" id="single-clip-tags" value="#Shorts, #Viral, #Trending" class="w-full px-3 py-2 bg-[#09090B] border border-zinc-700 rounded-xl text-white text-xs">
+          <label class="block font-bold text-slate-800 dark:text-white">Tags (Comma-separated)</label>
+          <input type="text" id="single-clip-tags" value="#Shorts, #Viral, #Trending" class="w-full px-3 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs">
         </div>
       </div>
 
-      <div class="flex justify-end space-x-2 pt-3 border-t border-zinc-800">
-        <button onclick="closeClipScheduleModal()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-semibold hover:bg-zinc-700">Cancel</button>
-        <button onclick="submitSingleClipSchedule()" id="btn-submit-single-schedule" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/25 flex items-center space-x-1.5">
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-200 dark:border-zinc-800">
+        <button onclick="closeClipScheduleModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-zinc-700">Cancel</button>
+        <button onclick="submitSingleClipSchedule()" id="btn-submit-single-schedule" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md flex items-center space-x-1.5">
           <i data-lucide="send" class="w-3.5 h-3.5"></i>
           <span>Schedule & Upload</span>
         </button>
