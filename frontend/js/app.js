@@ -837,6 +837,11 @@ async function submitSingleClipSchedule() {
         alert(`🎉 Short Successfully Published on YouTube!\n\n🔗 Link: ${data.url}`);
       }
       closeClipScheduleModal();
+    } else if (res.status === 401) {
+      await checkYouTubeStatus();
+      if (confirm("⚠️ YouTube OAuth token expire ya revoke ho gaya hai.\n\nKya aap abhi dubara Google se connect karna chahte hain?")) {
+        launchGoogleAuth(channelId || "");
+      }
     } else {
       alert("Upload/Schedule Error: " + (data.detail || "Failed"));
     }
@@ -944,6 +949,11 @@ async function autoScheduleAllRenderedClips() {
     if (res.ok && data.success) {
       alert(`🎉 Auto-Pilot Success!\n\n✅ ${data.scheduled_count} Shorts scheduled on your YouTube channel calendar!\nStarting: ${new Date(startVal).toLocaleString()}\n${data.errors && data.errors.length ? 'Errors:\n' + data.errors.join('\n') : ''}`);
       toggleYouTubeControllerModal();
+    } else if (res.status === 401) {
+      await checkYouTubeStatus();
+      if (confirm("⚠️ YouTube OAuth token expire ya revoke ho gaya hai (Google Cloud 'Testing' apps ka token har 7 din me expire hota hai).\n\nKya aap abhi dubara Google se connect karna chahte hain?")) {
+        launchGoogleAuth(channelId || "");
+      }
     } else {
       alert("Auto-Schedule notice: " + (data.detail || JSON.stringify(data.errors)));
     }

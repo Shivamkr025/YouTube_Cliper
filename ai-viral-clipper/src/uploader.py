@@ -47,7 +47,18 @@ class YouTubeUploader:
         if not creds or not creds.valid:
             if creds and creds.expired and creds.refresh_token:
                 logger.info("Refreshing expired YouTube OAuth token...")
-                creds.refresh(Request())
+                try:
+                    creds.refresh(Request())
+                except Exception as refresh_err:
+                    logger.warning(f"YouTube OAuth refresh failed ({refresh_err}). Removing stale token.")
+                    if os.path.exists(self.token_file):
+                        try:
+                            os.remove(self.token_file)
+                        except Exception:
+                            pass
+                    raise PermissionError(
+                        "YouTube OAuth token has expired or been revoked. Please reconnect your YouTube channel."
+                    ) from refresh_err
             else:
                 if not os.path.exists(self.client_secrets_file):
                     raise FileNotFoundError(
