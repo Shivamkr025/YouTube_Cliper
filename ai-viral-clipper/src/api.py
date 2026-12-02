@@ -30,6 +30,7 @@ from src.fb_uploader import FacebookReelsUploader
 from src.channel_manager import ChannelManager
 from src.local_editor import LocalVideoEditor
 from src.channel_analyzer import ChannelHealthAnalyzer
+from src.ai_video_gen import AIVideoGenerator
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -241,6 +242,8 @@ async def list_clips(request):
                 pass
         elif f.startswith("pro_edit_") and f.endswith(".mp4"):
             clip_id = f[len("pro_edit_"):-len(".mp4")]
+        elif f.startswith("ai_gen_") and f.endswith(".mp4"):
+            clip_id = f[:-len(".mp4")]
 
         meta = all_metadata.get(clip_id, {})
         thumb_f = f.replace(".mp4", "_thumb.jpg")
@@ -250,7 +253,7 @@ async def list_clips(request):
         if duration_val is None:
             duration_val = int(meta.get("end_time", 30) - meta.get("start_time", 0)) if meta else 45
 
-        default_cat = "Pro Edits" if f.startswith("pro_edit_") else "Uncategorized"
+        default_cat = "AI Studio" if f.startswith("ai_gen_") else ("Pro Edits" if f.startswith("pro_edit_") else "Uncategorized")
         results.append({
             "filename": f,
             "video_url": f"/media/shorts/{f}",
@@ -320,6 +323,7 @@ async def get_settings(request):
     return JSONResponse({
         "gemini_key": os.getenv("GEMINI_API_KEY", "")[:10] + "..." if os.getenv("GEMINI_API_KEY") else "",
         "gemini_key_backup": os.getenv("GEMINI_API_KEY_BACKUP", "")[:10] + "..." if os.getenv("GEMINI_API_KEY_BACKUP") else "",
+        "pexels_key": os.getenv("PEXELS_API_KEY", "")[:10] + "..." if os.getenv("PEXELS_API_KEY") else "",
         "tts_voice": "en-US-ChristopherNeural",
         "fb_page_id": os.getenv("FB_PAGE_ID", ""),
         "fb_access_token": os.getenv("FB_PAGE_ACCESS_TOKEN", "")[:10] + "..." if os.getenv("FB_PAGE_ACCESS_TOKEN") else ""
@@ -330,6 +334,7 @@ async def save_settings(request):
     env_file = os.path.join(BASE_DIR, ".env")
     gemini_key = req_data.get("gemini_key")
     gemini_key_backup = req_data.get("gemini_key_backup")
+    pexels_key = req_data.get("pexels_key")
     fb_page_id = req_data.get("fb_page_id")
     fb_access_token = req_data.get("fb_access_token")
 
@@ -339,6 +344,9 @@ async def save_settings(request):
     if gemini_key_backup and not gemini_key_backup.endswith("..."):
         set_key(env_file, "GEMINI_API_KEY_BACKUP", gemini_key_backup)
         os.environ["GEMINI_API_KEY_BACKUP"] = gemini_key_backup
+    if pexels_key and not pexels_key.endswith("..."):
+        set_key(env_file, "PEXELS_API_KEY", pexels_key)
+        os.environ["PEXELS_API_KEY"] = pexels_key
     if fb_page_id:
         set_key(env_file, "FB_PAGE_ID", fb_page_id)
         os.environ["FB_PAGE_ID"] = fb_page_id
@@ -921,6 +929,138 @@ async def analyze_channel_health_endpoint(request):
 
 
 # Routes Assembly
+ai_gen_state = {
+    "status": "idle",
+    "progress": 0,
+    "message": "Ready to generate original 9:16 Shorts.",
+    "result": None,
+    "error": None,
+}
+
+
+async def ai_gen_ideas(request):
+    try:
+        req_data = await request.json()
+        niche = req_data.get("niche", "")
+        mode = req_data.get("mode", "quiz")
+        language = req_data.get("language", "hinglish")
+        gen = AIVideoGenerator(temp_dir=TEMP_DIR, output_dir=FINAL_SHORTS_DIR)
+        ideas = await asyncio.to_thread(gen.find_ideas, niche, mode, language)
+        return JSONResponse({"success": True, "ideas": ideas})
+    except Exception as e:
+        logger.error(f"AI idea finder error: {e}", exc_info=True)
+        return JSONResponse({"detail": str(e)}, status_code=500)
+
+
+async def ai_gen_script(request):
+    try:
+        req_data = await request.json()
+        topic = (req_data.get("topic") or "").strip()
+        if not topic:
+            return JSONResponse({"detail": "Topic is required"}, status_code=400)
+        mode = req_data.get("mode", "quiz")
+        language = req_data.get("language", "hinglish")
+        num_items = int(req_data.get("num_items", 4))
+        gen = AIVideoGenerator(temp_dir=TEMP_DIR, output_dir=FINAL_SHORTS_DIR)
+        script = await asyncio.to_thread(gen.generate_script, topic, mode, language, num_items)
+        return JSONResponse({"success": True, "script": script})
+    except Exception as e:
+        logger.error(f"AI script generation error: {e}", exc_info=True)
+        return JSONResponse({"detail": str(e)}, status_code=500)
+
+
+async def ai_gen_status(request):
+    return JSONResponse(ai_gen_state)
+
+
+async def ai_gen_render(request):
+    global ai_gen_state
+    if ai_gen_state.get("status") == "processing":
+        return JSONResponse({"detail": "An AI Short is already rendering. Please wait."}, status_code=409)
+
+    req_data = await request.json()
+    script_data = req_data.get("script")
+    topic = (req_data.get("topic") or "").strip()
+    mode = req_data.get("mode", "quiz")
+    language = req_data.get("language", "hinglish")
+    voice = req_data.get("voice", "hi-IN-MadhurNeural")
+    num_items = int(req_data.get("num_items", 4))
+    auto_upload = bool(req_data.get("auto_upload", False))
+    channel_id = req_data.get("channel_id")
+    privacy = req_data.get("privacy", "private")
+
+    if not script_data and not topic:
+        return JSONResponse({"detail": "Provide either a topic or generated script."}, status_code=400)
+
+    ai_gen_state = {
+        "status": "processing",
+        "progress": 5,
+        "message": "Initializing AI Video Studio...",
+        "result": None,
+        "error": None,
+    }
+
+    def _worker():
+        global ai_gen_state
+        try:
+            gen = AIVideoGenerator(temp_dir=TEMP_DIR, output_dir=FINAL_SHORTS_DIR)
+            active_script = script_data
+            if not active_script:
+                ai_gen_state["message"] = f"Writing {mode.title()} script with Gemini 2.5 Flash..."
+                ai_gen_state["progress"] = 10
+                active_script = gen.generate_script(topic, mode, language, num_items)
+
+            def _cb(msg, pct):
+                ai_gen_state["message"] = msg
+                ai_gen_state["progress"] = pct
+
+            if (active_script.get("mode") or mode) == "quiz":
+                res = gen.render_quiz_short(active_script, voice=voice, progress_cb=_cb)
+            else:
+                res = gen.render_story_short(active_script, voice=voice, progress_cb=_cb)
+
+            if auto_upload:
+                ai_gen_state["message"] = "Uploading rendered Short to YouTube..."
+                ai_gen_state["progress"] = 95
+                video_path = os.path.join(FINAL_SHORTS_DIR, res["filename"])
+                thumb_path = video_path.replace(".mp4", "_thumb.jpg")
+                token_path = channel_manager.get_token_path(channel_id)
+                uploader = YouTubeUploader(
+                    client_secrets_file=os.path.join(BASE_DIR, "client_secret.json"),
+                    token_file=token_path,
+                )
+                uploader.authenticate()
+                yt_res = uploader.upload_short(
+                    video_path=video_path,
+                    title=res.get("title", "AI Short #Shorts"),
+                    description=res.get("description", ""),
+                    tags=res.get("tags", ["Shorts"]),
+                    privacy_status=privacy,
+                    thumbnail_path=thumb_path if os.path.exists(thumb_path) else None,
+                )
+                res["youtube_url"] = yt_res.get("url")
+
+            ai_gen_state = {
+                "status": "completed",
+                "progress": 100,
+                "message": "100% Original 9:16 Short Ready!",
+                "result": res,
+                "error": None,
+            }
+        except Exception as ex:
+            logger.error(f"AI Video Gen worker error: {ex}", exc_info=True)
+            ai_gen_state = {
+                "status": "error",
+                "progress": 0,
+                "message": f"Error: {ex}",
+                "result": None,
+                "error": str(ex),
+            }
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return JSONResponse({"success": True, "message": "AI Short rendering started."})
+
+
 routes = [
     Route("/", endpoint=serve_index, methods=["GET"]),
     Route("/api/status", endpoint=get_status, methods=["GET"]),
@@ -949,6 +1089,10 @@ routes = [
     Route("/api/youtube/upload-token", endpoint=upload_youtube_token, methods=["POST"]),
     Route("/api/editor/status", endpoint=get_editor_status, methods=["GET"]),
     Route("/api/editor/render", endpoint=upload_and_render_local_video, methods=["POST"]),
+    Route("/api/ai-gen/ideas", endpoint=ai_gen_ideas, methods=["POST"]),
+    Route("/api/ai-gen/script", endpoint=ai_gen_script, methods=["POST"]),
+    Route("/api/ai-gen/render", endpoint=ai_gen_render, methods=["POST"]),
+    Route("/api/ai-gen/status", endpoint=ai_gen_status, methods=["GET"]),
     Mount("/media/shorts", app=StaticFiles(directory=FINAL_SHORTS_DIR), name="media_shorts"),
 ]
 

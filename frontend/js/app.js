@@ -1168,6 +1168,9 @@ async function loadSettings() {
     const data = await res.json();
     if (data.gemini_key) document.getElementById("settings-gemini-key").value = data.gemini_key;
     if (data.gemini_key_backup) document.getElementById("settings-gemini-key-backup").value = data.gemini_key_backup;
+    if (data.pexels_key && document.getElementById("settings-pexels-key")) {
+      document.getElementById("settings-pexels-key").value = data.pexels_key;
+    }
     if (data.fb_page_id) document.getElementById("fb-page-id").value = data.fb_page_id;
     if (data.fb_access_token) document.getElementById("fb-access-token").value = data.fb_access_token;
   } catch (e) {
@@ -1186,6 +1189,7 @@ async function saveAllSettings() {
 
   const primaryKey = document.getElementById("settings-gemini-key").value.trim();
   const backupKey = document.getElementById("settings-gemini-key-backup").value.trim();
+  const pexelsKey = (document.getElementById("settings-pexels-key")?.value || "").trim();
   const voice = document.getElementById("settings-tts-voice").value;
 
   try {
@@ -1195,6 +1199,7 @@ async function saveAllSettings() {
       body: JSON.stringify({
         gemini_key: primaryKey,
         gemini_key_backup: backupKey,
+        pexels_key: pexelsKey,
         tts_voice: voice
       })
     });
@@ -1257,6 +1262,7 @@ function closeMobileSidebar() {
 function switchStudioTab(tab) {
   const clipperTab = document.getElementById("studio-tab-clipper");
   const editorTab = document.getElementById("studio-tab-editor");
+  const aigenTab = document.getElementById("studio-tab-aigen");
   const workspaceGrid = document.getElementById("studio-workspace-grid");
   const gallerySection = document.getElementById("gallery-section");
   const healthSection = document.getElementById("health-checker-section");
@@ -1266,6 +1272,7 @@ function switchStudioTab(tab) {
   const navClipper = document.getElementById("nav-btn-clipper");
   const navEditor = document.getElementById("nav-btn-editor");
   const navHealth = document.getElementById("nav-btn-health");
+  const navAigen = document.getElementById("nav-btn-aigen");
 
   const inactiveNav = "w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center space-x-2.5";
   const inactiveNavEditor = "w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center justify-between";
@@ -1273,6 +1280,7 @@ function switchStudioTab(tab) {
   if (navClipper) navClipper.className = inactiveNav;
   if (navEditor) navEditor.className = inactiveNavEditor;
   if (navHealth) navHealth.className = inactiveNav;
+  if (navAigen) navAigen.className = inactiveNavEditor;
 
   if (tab === "health") {
     workspaceGrid?.classList.add("hidden");
@@ -1287,12 +1295,18 @@ function switchStudioTab(tab) {
   gallerySection?.classList.remove("hidden");
   clipperTab?.classList.add("hidden");
   editorTab?.classList.add("hidden");
+  aigenTab?.classList.add("hidden");
 
   if (tab === "editor") {
     editorTab?.classList.remove("hidden");
     if (titleEl) titleEl.innerText = "AI CapCut Local Video Editor";
     if (subtitleEl) subtitleEl.innerText = "Upload raw local videos for word-by-word captions, script elements & smooth zoom";
     if (navEditor) navEditor.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition flex items-center justify-between";
+  } else if (tab === "aigen") {
+    aigenTab?.classList.remove("hidden");
+    if (titleEl) titleEl.innerText = "AI Video Studio (100% Original Shorts)";
+    if (subtitleEl) subtitleEl.innerText = "Generate Quiz or Story/Facts 9:16 Shorts from any topic and auto-upload to YouTube";
+    if (navAigen) navAigen.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm transition flex items-center justify-between";
   } else {
     clipperTab?.classList.remove("hidden");
     if (titleEl) titleEl.innerText = "YouTube Shorts Clipper";
@@ -1652,3 +1666,219 @@ function toggleThemeMode() {
   const saved = localStorage.getItem("viralclip_theme") || "light";
   applyTheme(saved);
 })();
+
+// ==========================================
+// AI VIDEO STUDIO (Quiz & Story/Facts Mode)
+// ==========================================
+let currentAiGenMode = "quiz";
+let aiGenPollTimer = null;
+
+function setAiGenMode(mode) {
+  currentAiGenMode = mode;
+  const qBtn = document.getElementById("aigen-mode-quiz");
+  const sBtn = document.getElementById("aigen-mode-story");
+  const countWrap = document.getElementById("aigen-quiz-count-wrap");
+
+  if (mode === "quiz") {
+    if (qBtn) qBtn.className = "p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50 dark:bg-indigo-500/15 text-left transition";
+    if (sBtn) sBtn.className = "p-3.5 rounded-2xl border border-slate-200 dark:border-zinc-800 studio-subcard text-left transition hover:border-rose-400";
+    if (countWrap) countWrap.classList.remove("hidden");
+  } else {
+    if (sBtn) sBtn.className = "p-3.5 rounded-2xl border-2 border-rose-600 bg-rose-50 dark:bg-rose-500/15 text-left transition";
+    if (qBtn) qBtn.className = "p-3.5 rounded-2xl border border-slate-200 dark:border-zinc-800 studio-subcard text-left transition hover:border-indigo-400";
+    if (countWrap) countWrap.classList.add("hidden");
+  }
+}
+
+async function findAiGenIdeas() {
+  const btn = document.getElementById("btn-aigen-ideas");
+  const niche = (document.getElementById("aigen-topic-input")?.value || "").trim();
+  const language = document.getElementById("aigen-language")?.value || "hinglish";
+  const box = document.getElementById("aigen-ideas-box");
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = "Finding Ideas...";
+  }
+  try {
+    const res = await fetch(API_BASE + "/api/ai-gen/ideas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ niche, mode: currentAiGenMode, language })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert("Idea Finder error: " + (data.detail || "Failed"));
+      return;
+    }
+    if (box) {
+      box.innerHTML = (data.ideas || []).map((idea, idx) => `
+        <button type="button" onclick="pickAiGenIdea(${idx})" data-topic="${(idea.topic || '').replace(/"/g, '&quot;')}"
+          class="aigen-idea-chip text-left p-3 rounded-xl studio-subcard hover:border-indigo-500 transition">
+          <div class="text-xs font-bold text-slate-900 dark:text-white">${idea.title || idea.topic}</div>
+          <div class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">${idea.hook || ""} · ${idea.why_viral || ""}</div>
+        </button>
+      `).join("");
+      box.classList.remove("hidden");
+    }
+  } catch (e) {
+    alert("Idea Finder network error: " + e);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="lightbulb" class="w-3.5 h-3.5"></i><span>Find Viral Ideas</span>`;
+      lucide.createIcons();
+    }
+  }
+}
+
+function pickAiGenIdea(idx) {
+  const chips = document.querySelectorAll(".aigen-idea-chip");
+  const chosen = chips[idx];
+  if (chosen) {
+    const topicInput = document.getElementById("aigen-topic-input");
+    if (topicInput) topicInput.value = chosen.getAttribute("data-topic") || "";
+  }
+}
+
+async function previewAiGenScript() {
+  const topic = (document.getElementById("aigen-topic-input")?.value || "").trim();
+  if (!topic) {
+    alert("Pehle koi topic likhein ya 'Find Viral Ideas' se ek idea select karein!");
+    return;
+  }
+  const btn = document.getElementById("btn-aigen-script");
+  const area = document.getElementById("aigen-script-json");
+  const language = document.getElementById("aigen-language")?.value || "hinglish";
+  const numItems = parseInt(document.getElementById("aigen-num-items")?.value || "4", 10);
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = "Writing Script...";
+  }
+  try {
+    const res = await fetch(API_BASE + "/api/ai-gen/script", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic, mode: currentAiGenMode, language, num_items: numItems })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert("Script generation error: " + (data.detail || "Failed"));
+      return;
+    }
+    if (area) {
+      area.value = JSON.stringify(data.script, null, 2);
+      area.classList.remove("hidden");
+    }
+  } catch (e) {
+    alert("Script error: " + e);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = "✍️ Write & Preview Script";
+    }
+  }
+}
+
+async function startAiGenRender(autoUpload = false) {
+  const topic = (document.getElementById("aigen-topic-input")?.value || "").trim();
+  const area = document.getElementById("aigen-script-json");
+  let scriptObj = null;
+  if (area && !area.classList.contains("hidden") && area.value.trim()) {
+    try {
+      scriptObj = JSON.parse(area.value);
+    } catch (e) {
+      alert("Script JSON valid nahi hai: " + e.message);
+      return;
+    }
+  }
+  if (!scriptObj && !topic) {
+    alert("Kripya koi topic likhein ya pehle script preview generate karein!");
+    return;
+  }
+
+  const language = document.getElementById("aigen-language")?.value || "hinglish";
+  const voice = document.getElementById("aigen-voice")?.value || "hi-IN-MadhurNeural";
+  const numItems = parseInt(document.getElementById("aigen-num-items")?.value || "4", 10);
+
+  const btnRender = document.getElementById("btn-aigen-render");
+  const btnUpload = document.getElementById("btn-aigen-render-upload");
+  const progBox = document.getElementById("aigen-progress-container");
+  const resBox = document.getElementById("aigen-result-box");
+
+  if (btnRender) btnRender.disabled = true;
+  if (btnUpload) btnUpload.disabled = true;
+  if (progBox) progBox.classList.remove("hidden");
+  if (resBox) resBox.classList.add("hidden");
+
+  try {
+    const res = await fetch(API_BASE + "/api/ai-gen/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        topic,
+        script: scriptObj,
+        mode: currentAiGenMode,
+        language,
+        voice,
+        num_items: numItems,
+        auto_upload: autoUpload,
+        privacy: "private"
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Render start failed: " + (data.detail || "Unknown error"));
+      if (btnRender) btnRender.disabled = false;
+      if (btnUpload) btnUpload.disabled = false;
+      return;
+    }
+    if (aiGenPollTimer) clearInterval(aiGenPollTimer);
+    aiGenPollTimer = setInterval(pollAiGenStatus, 1800);
+  } catch (e) {
+    alert("Network error: " + e);
+    if (btnRender) btnRender.disabled = false;
+    if (btnUpload) btnUpload.disabled = false;
+  }
+}
+
+async function pollAiGenStatus() {
+  try {
+    const res = await fetch(API_BASE + "/api/ai-gen/status");
+    const st = await res.json();
+    const desc = document.getElementById("aigen-step-desc");
+    const pct = document.getElementById("aigen-progress-pct");
+    const bar = document.getElementById("aigen-progress-bar");
+    const resBox = document.getElementById("aigen-result-box");
+    const btnRender = document.getElementById("btn-aigen-render");
+    const btnUpload = document.getElementById("btn-aigen-render-upload");
+
+    if (desc) desc.innerText = st.message || "Rendering...";
+    if (pct) pct.innerText = (st.progress || 0) + "%";
+    if (bar) bar.style.width = (st.progress || 0) + "%";
+
+    if (st.status === "completed") {
+      clearInterval(aiGenPollTimer);
+      if (btnRender) btnRender.disabled = false;
+      if (btnUpload) btnUpload.disabled = false;
+      const r = st.result || {};
+      if (resBox) {
+        resBox.innerHTML = `
+          <div class="font-bold text-emerald-700 dark:text-emerald-300">✅ 100% Original 9:16 Short Ready: ${r.title || r.filename}</div>
+          <div class="text-slate-600 dark:text-zinc-300">Duration: ${r.duration || 0}s · Saved to Gallery (AI Studio category)</div>
+          ${r.youtube_url ? `<div>📺 Uploaded to YouTube: <a href="${r.youtube_url}" target="_blank" class="underline font-bold text-indigo-600 dark:text-indigo-400">${r.youtube_url}</a></div>` : ""}
+        `;
+        resBox.classList.remove("hidden");
+      }
+      if (typeof loadGallery === "function") loadGallery();
+    } else if (st.status === "error") {
+      clearInterval(aiGenPollTimer);
+      if (btnRender) btnRender.disabled = false;
+      if (btnUpload) btnUpload.disabled = false;
+      alert("AI Video Studio Error: " + (st.error || st.message));
+    }
+  } catch (e) {
+    console.warn("AI Gen status poll error:", e);
+  }
+}
