@@ -71,6 +71,7 @@ class AssetVault:
         self.gs_dir = os.path.join(self.assets_dir, "greenscreen")
         self.bg_dir = os.path.join(self.assets_dir, "backgrounds")
         self.sfx_dir = os.path.join(self.assets_dir, "sfx")
+        self.bgm_dir = os.path.join(self.assets_dir, "bgm")
         self.index_file = os.path.join(self.assets_dir, "asset_index.json")
 
         for d in [
@@ -81,6 +82,7 @@ class AssetVault:
             self.gs_dir,
             self.bg_dir,
             self.sfx_dir,
+            self.bgm_dir,
         ]:
             os.makedirs(d, exist_ok=True)
 
@@ -258,6 +260,73 @@ class AssetVault:
             subprocess.run(cmd, check=True)
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
+    def download_bgm_pack(self) -> int:
+        """Downloads 6 non-copyright instrumental BGM tracks (soft, kids, viral, mystery, happy, story) and trims 60s loops."""
+        ffmpeg = _find_ffmpeg()
+        tracks = [
+            ("bgm_viral_upbeat.mp3", "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"),
+            ("bgm_soft_calm.mp3", "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"),
+            ("bgm_happy_quiz.mp3", "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3"),
+            ("bgm_kids_playful.mp3", "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3"),
+            ("bgm_mystery_facts.mp3", "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3"),
+            ("bgm_story_cinematic.mp3", "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3"),
+        ]
+        ok = 0
+        for fname, url in tracks:
+            dest = os.path.join(self.bgm_dir, fname)
+            if os.path.exists(dest) and os.path.getsize(dest) > 50000:
+                ok += 1
+                continue
+            raw_tmp = dest + ".raw.mp3"
+            try:
+                r = requests.get(url, stream=True, timeout=30)
+                if r.status_code != 200:
+                    continue
+                with open(raw_tmp, "wb") as f:
+                    downloaded = 0
+                    for chunk in r.iter_content(chunk_size=65536):
+                        if chunk:
+                            f.write(chunk)
+                            downloaded += len(chunk)
+                            if downloaded > 2_800_000:  # ~2.8 MB is plenty for >90s
+                                break
+                subprocess.run([
+                    ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+                    "-ss", "12", "-t", "60", "-i", raw_tmp,
+                    "-af", "afade=t=in:st=0:d=1.5,afade=t=out:st=58:d=2",
+                    "-c:a", "libmp3lame", "-b:a", "128k",
+                    dest,
+                ], check=True)
+                ok += 1
+            except Exception as e:
+                logger.warning(f"BGM download notice for {fname}: {e}")
+            finally:
+                if os.path.exists(raw_tmp):
+                    os.remove(raw_tmp)
+        return ok
+
+    def find_bgm(self, mood: str = "kids") -> Optional[str]:
+        """Selects the best matching non-copyright BGM track for the video mood/script."""
+        idx = self.load_index()
+        bgms = idx.get("bgm", [])
+        if not bgms:
+            return None
+        m = (mood or "").lower()
+        mood_map = {
+            "soft": ["soft", "calm", "lofi", "emotional"],
+            "viral": ["viral", "upbeat", "energetic", "motivation"],
+            "kids": ["kids", "playful", "happy", "quiz"],
+            "happy": ["happy", "quiz", "kids", "playful"],
+            "mystery": ["mystery", "facts", "space", "science"],
+            "story": ["story", "cinematic", "mystery", "soft"],
+        }
+        keywords = mood_map.get(m, [m])
+        for kw in keywords:
+            for item in bgms:
+                if kw in item.get("name", "").lower() and os.path.exists(item.get("path", "")):
+                    return item["path"]
+        return bgms[0].get("path") if os.path.exists(bgms[0].get("path", "")) else None
+
     def build_index(self) -> Dict[str, Any]:
         """Scans all asset folders and saves asset_index.json."""
         index: Dict[str, List[Dict[str, Any]]] = {
@@ -268,6 +337,7 @@ class AssetVault:
             "greenscreen": [],
             "backgrounds": [],
             "sfx": [],
+            "bgm": [],
         }
         folder_map = [
             ("characters", self.chars_dir, ".png"),
@@ -277,6 +347,7 @@ class AssetVault:
             ("greenscreen", self.gs_dir, ".mp4"),
             ("backgrounds", self.bg_dir, ".mp4"),
             ("sfx", self.sfx_dir, ".wav"),
+            ("bgm", self.bgm_dir, ".mp3"),
         ]
         for cat, folder, ext in folder_map:
             if not os.path.exists(folder):

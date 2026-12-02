@@ -209,6 +209,7 @@ Return ONLY valid JSON:
   "title": "...",
   "description": "...",
   "tags": ["Quiz", "GK", "Shorts"],
+  "bgm_mood": "happy",
   "hook_text": "Short 4-6 word hook",
   "questions": [
     {{
@@ -246,6 +247,7 @@ Return ONLY valid JSON:
   "title": "...",
   "description": "...",
   "tags": ["Facts", "Story", "Shorts"],
+  "bgm_mood": "viral",
   "scenes": [
     {{
       "narration": "...",
@@ -634,6 +636,24 @@ Return ONLY valid JSON:
 
         return img
 
+    def _mix_bgm_into_video(self, video_path: str, mood: str, out_path: str, bgm_volume: float = 0.14) -> str:
+        """Mixes a script-matched non-copyright BGM loop gently under the voiceover."""
+        bgm_path = self.vault.find_bgm(mood)
+        if not bgm_path or not os.path.exists(bgm_path):
+            if video_path != out_path:
+                shutil.copy2(video_path, out_path)
+            return out_path
+        self._run_ffmpeg([
+            "-i", video_path,
+            "-stream_loop", "-1", "-i", bgm_path,
+            "-filter_complex",
+            f"[0:a]volume=1.0[vo];[1:a]volume={bgm_volume}[bgm];[vo][bgm]amix=inputs=2:duration=first:dropout_transition=2[a]",
+            "-map", "0:v", "-map", "[a]",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+            out_path,
+        ], "mix bgm")
+        return out_path
+
     def render_quiz_short(
         self,
         script_data: Dict[str, Any],
@@ -804,12 +824,16 @@ Return ONLY valid JSON:
                 safe = seg.replace("\\", "/")
                 cf.write(f"file '{safe}'\n")
 
+        quiz_nobgm = os.path.join(work_dir, f"{job_tag}_nobgm.mp4")
         self._run_ffmpeg([
             "-f", "concat", "-safe", "0", "-i", concat_txt,
             "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
-            final_out,
+            quiz_nobgm,
         ], "quiz final concat")
+
+        bgm_mood = script_data.get("bgm_mood") or ("kids" if kids_mode else "happy")
+        self._mix_bgm_into_video(quiz_nobgm, bgm_mood, final_out, bgm_volume=0.14)
 
         total_dur = self._get_media_duration(final_out)
         self._save_gallery_meta(job_tag, script_data, total_dur)
@@ -1124,13 +1148,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
         # Escape Windows drive colon for FFmpeg subtitles filter
         ass_escaped = ass_path.replace("\\", "/").replace(":", "\\:")
+        story_nobgm = os.path.join(work_dir, f"{job_tag}_nobgm.mp4")
         self._run_ffmpeg([
             "-i", merged_raw,
             "-vf", f"subtitles='{ass_escaped}'",
             "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
             "-c:a", "copy", "-movflags", "+faststart",
-            final_out,
+            story_nobgm,
         ], "story burn subtitles")
+
+        bgm_mood = script_data.get("bgm_mood") or ("kids" if kids_mode else "viral")
+        self._mix_bgm_into_video(story_nobgm, bgm_mood, final_out, bgm_volume=0.14)
 
         # Extract thumbnail frame at 1.0s
         try:
