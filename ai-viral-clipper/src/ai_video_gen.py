@@ -292,6 +292,152 @@ Return ONLY valid JSON:
             raise RuntimeError(f"{desc} failed: {proc.stderr.strip()}")
 
     # ------------------------------------------------------------------
+    # KIDS AI MASCOT & WORD-MATCHED CARTOON GRAPHICS
+    # ------------------------------------------------------------------
+    def _detect_topic_visual(self, text: str) -> str:
+        t = (text or "").lower()
+        if any(k in t for k in ["planet", "moon", "sun", "star", "space", "mars", "saturn", "jupiter", "galaxy", "rocket", "earth", "astronaut", "chand", "suraj", "taara"]):
+            return "space"
+        if any(k in t for k in ["atom", "science", "brain", "water", "light", "energy", "magnet", "gravity", "oxygen", "vigyan", "experiment"]):
+            return "science"
+        if any(k in t for k in ["animal", "lion", "tiger", "cat", "dog", "bird", "fish", "ocean", "whale", "elephant", "janwar", "sher", "machli"]):
+            return "animal"
+        if any(k in t for k in ["tree", "plant", "flower", "forest", "leaf", "nature", "green", "ped", "paudha", "phool"]):
+            return "nature"
+        if any(k in t for k in ["number", "math", "count", "clock", "hour", "minute", "second", "plus", "multiply", "ginti", "kitne"]):
+            return "math"
+        if any(k in t for k in ["fruit", "apple", "mango", "banana", "food", "eat", "sweet", "vitamin", "phal", "seb", "aam"]):
+            return "food"
+        return "trophy"
+
+    def _draw_topic_graphic(self, draw: ImageDraw.ImageDraw, cx: int, cy: int, visual_type: str, frame_tick: int = 0):
+        """Draws a crisp, colorful cartoon graphic matching the question keywords."""
+        bob = int(math.sin(frame_tick * 0.6) * 6)
+        cy += bob
+        # Soft glowing badge circle
+        draw.ellipse([(cx - 72, cy - 72), (cx + 72, cy + 72)], fill=(255, 255, 255, 35) if False else (42, 52, 102), outline=(250, 204, 21), width=4)
+
+        if visual_type == "space":
+            # Cute ringed planet (Saturn)
+            draw.ellipse([(cx - 34, cy - 34), (cx + 34, cy + 34)], fill=(251, 191, 36), outline=(245, 158, 11), width=3)
+            draw.arc([(cx - 58, cy - 16), (cx + 58, cy + 16)], start=0, end=180, fill=(56, 189, 248), width=6)
+            draw.ellipse([(cx + 38, cy - 48), (cx + 48, cy - 38)], fill=(255, 255, 255))
+        elif visual_type == "science":
+            # Atom rings + glowing core
+            draw.ellipse([(cx - 46, cy - 18), (cx + 46, cy + 18)], outline=(56, 189, 248), width=4)
+            draw.ellipse([(cx - 18, cy - 46), (cx + 18, cy + 46)], outline=(167, 139, 250), width=4)
+            draw.ellipse([(cx - 14, cy - 14), (cx + 14, cy + 14)], fill=(244, 63, 94))
+        elif visual_type == "animal":
+            # Cute paw print
+            draw.ellipse([(cx - 24, cy - 4), (cx + 24, cy + 34)], fill=(251, 146, 60))
+            for ox, oy in [(-26, -16), (-9, -28), (9, -28), (26, -16)]:
+                draw.ellipse([(cx + ox - 9, cy + oy - 9), (cx + ox + 9, cy + oy + 9)], fill=(251, 146, 60))
+        elif visual_type == "nature":
+            # Cute green leaf + sun dot
+            draw.ellipse([(cx - 30, cy - 28), (cx + 30, cy + 32)], fill=(34, 197, 94), outline=(187, 247, 208), width=3)
+            draw.line([(cx, cy + 32), (cx, cy - 18)], fill=(255, 255, 255), width=4)
+            draw.ellipse([(cx + 22, cy - 46), (cx + 44, cy - 24)], fill=(250, 204, 21))
+        elif visual_type == "math":
+            f_sym = _load_font(42, bold=True)
+            draw.text((cx - 18, cy - 18), "+", font=f_sym, fill=(56, 189, 248), anchor="mm")
+            draw.text((cx + 20, cy - 18), "×", font=f_sym, fill=(244, 63, 94), anchor="mm")
+            draw.text((cx - 18, cy + 20), "÷", font=f_sym, fill=(250, 204, 21), anchor="mm")
+            draw.text((cx + 20, cy + 20), "=", font=f_sym, fill=(52, 211, 153), anchor="mm")
+        elif visual_type == "food":
+            # Cute red apple
+            draw.ellipse([(cx - 32, cy - 20), (cx + 32, cy + 36)], fill=(239, 68, 68))
+            draw.line([(cx, cy - 20), (cx + 6, cy - 40)], fill=(180, 83, 9), width=5)
+            draw.ellipse([(cx + 4, cy - 38), (cx + 26, cy - 24)], fill=(34, 197, 94))
+        else:
+            # Golden Trophy / Star
+            draw.polygon([
+                (cx, cy - 42), (cx + 12, cy - 14), (cx + 42, cy - 14),
+                (cx + 18, cy + 6), (cx + 28, cy + 36), (cx, cy + 18),
+                (cx - 28, cy + 36), (cx - 18, cy + 6), (cx - 42, cy - 14),
+                (cx - 12, cy - 14),
+            ], fill=(250, 204, 21), outline=(255, 255, 255), width=2)
+
+    def _draw_kids_mascot(
+        self,
+        draw: ImageDraw.ImageDraw,
+        cx: int,
+        cy: int,
+        expression: str = "curious",  # "curious" | "thinking" | "happy" | "excited"
+        mouth_open: bool = False,
+        blink: bool = False,
+        frame_tick: int = 0,
+    ):
+        """Draws a cute animated Kids AI Buddy mascot with dynamic facial expressions."""
+        bob = int(math.sin(frame_tick * 0.7) * (8 if expression == "happy" else 4))
+        cy += bob
+
+        # Glowing antenna on top
+        draw.line([(cx, cy - 86), (cx, cy - 118)], fill=(148, 163, 184), width=6)
+        ant_color = (16, 185, 129) if expression == "happy" else ((250, 204, 21) if expression == "thinking" else (244, 63, 94))
+        draw.ellipse([(cx - 13, cy - 132), (cx + 13, cy - 106)], fill=ant_color, outline=(255, 255, 255), width=3)
+
+        # Cute side ears/headphones
+        draw.rounded_rectangle([(cx - 102, cy - 30), (cx - 76, cy + 28)], radius=12, fill=(99, 102, 241))
+        draw.rounded_rectangle([(cx + 76, cy - 30), (cx + 102, cy + 28)], radius=12, fill=(99, 102, 241))
+
+        # Main rounded head
+        head_fill = (56, 189, 248) if expression != "happy" else (52, 211, 153)
+        draw.rounded_rectangle([(cx - 86, cy - 86), (cx + 86, cy + 78)], radius=46, fill=head_fill, outline=(255, 255, 255), width=5)
+
+        # Screen face visor
+        draw.rounded_rectangle([(cx - 68, cy - 60), (cx + 68, cy + 56)], radius=32, fill=(15, 23, 42))
+
+        # Rosy cheeks
+        cheek_color = (251, 113, 133) if expression == "happy" else (244, 114, 182)
+        draw.ellipse([(cx - 56, cy + 4), (cx - 34, cy + 20)], fill=cheek_color)
+        draw.ellipse([(cx + 34, cy + 4), (cx + 56, cy + 20)], fill=cheek_color)
+
+        # Eyes by expression
+        if expression == "happy":
+            # Joyful curved ^ ^ eyes
+            draw.arc([(cx - 46, cy - 36), (cx - 14, cy - 8)], start=190, end=350, fill=(52, 211, 153), width=6)
+            draw.arc([(cx + 14, cy - 36), (cx + 46, cy - 8)], start=190, end=350, fill=(52, 211, 153), width=6)
+            # Celebration sparkles around buddy
+            for sx, sy, sc in [(-118, -75, (250, 204, 21)), (118, -75, (244, 63, 94)), (-112, 45, (56, 189, 248)), (112, 45, (250, 204, 21))]:
+                off = (frame_tick % 2) * 5
+                draw.ellipse([(cx + sx - 8, cy + sy - 8 - off), (cx + sx + 8, cy + sy + 8 - off)], fill=sc)
+        elif blink:
+            draw.line([(cx - 44, cy - 22), (cx - 16, cy - 22)], fill=(255, 255, 255), width=5)
+            draw.line([(cx + 16, cy - 22), (cx + 44, cy - 22)], fill=(255, 255, 255), width=5)
+        elif expression == "thinking":
+            # Curious raised eyebrow + pupils looking up-right
+            draw.line([(cx - 44, cy - 42), (cx - 18, cy - 48)], fill=(250, 204, 21), width=4)
+            draw.line([(cx + 18, cy - 46), (cx + 44, cy - 38)], fill=(250, 204, 21), width=4)
+            draw.ellipse([(cx - 44, cy - 36), (cx - 16, cy - 8)], fill=(255, 255, 255))
+            draw.ellipse([(cx + 16, cy - 36), (cx + 44, cy - 8)], fill=(255, 255, 255))
+            draw.ellipse([(cx - 32, cy - 32), (cx - 20, cy - 20)], fill=(15, 23, 42))
+            draw.ellipse([(cx + 28, cy - 32), (cx + 40, cy - 20)], fill=(15, 23, 42))
+            f_qmark = _load_font(44, bold=True)
+            draw.text((cx + 115, cy - 88), "?", font=f_qmark, fill=(250, 204, 21), anchor="mm")
+        else:
+            # Curious / Excited sparkling eyes
+            draw.ellipse([(cx - 45, cy - 38), (cx - 15, cy - 8)], fill=(255, 255, 255))
+            draw.ellipse([(cx + 15, cy - 38), (cx + 45, cy - 8)], fill=(255, 255, 255))
+            draw.ellipse([(cx - 36, cy - 29), (cx - 20, cy - 13)], fill=(15, 23, 42))
+            draw.ellipse([(cx + 20, cy - 29), (cx + 36, cy - 13)], fill=(15, 23, 42))
+            draw.ellipse([(cx - 34, cy - 28), (cx - 28, cy - 22)], fill=(255, 255, 255))
+            draw.ellipse([(cx + 22, cy - 28), (cx + 28, cy - 22)], fill=(255, 255, 255))
+
+        # Mouth by expression & talking state
+        if expression == "happy":
+            if mouth_open:
+                draw.chord([(cx - 30, cy + 4), (cx + 30, cy + 44)], start=0, end=180, fill=(244, 63, 94), outline=(255, 255, 255), width=3)
+            else:
+                draw.arc([(cx - 30, cy + 6), (cx + 30, cy + 38)], start=10, end=170, fill=(255, 255, 255), width=6)
+        elif expression == "thinking":
+            draw.arc([(cx - 18, cy + 16), (cx + 18, cy + 34)], start=180, end=360, fill=(250, 204, 21), width=5)
+        else:
+            if mouth_open:
+                draw.ellipse([(cx - 18, cy + 12), (cx + 18, cy + 38)], fill=(244, 63, 94), outline=(255, 255, 255), width=3)
+            else:
+                draw.arc([(cx - 22, cy + 10), (cx + 22, cy + 32)], start=15, end=165, fill=(255, 255, 255), width=5)
+
+    # ------------------------------------------------------------------
     # MODE 1: QUIZ RENDERER
     # ------------------------------------------------------------------
     def _draw_quiz_card(
@@ -306,15 +452,16 @@ Return ONLY valid JSON:
         countdown_sec: int = 5,
         explanation: str = "",
         hook_text: str = "TEST YOUR BRAIN!",
+        kids_mode: bool = True,
+        frame_tick: int = 0,
     ) -> Image.Image:
-        # Vibrant gradient background (deep indigo -> electric purple -> dark navy)
         img = Image.new("RGB", (WIDTH, HEIGHT), (15, 18, 40))
         draw = ImageDraw.Draw(img)
         palettes = [
-            ((18, 22, 58), (62, 24, 96)),
-            ((14, 34, 62), (24, 72, 92)),
-            ((36, 16, 56), (86, 22, 68)),
-            ((16, 28, 52), (44, 38, 104)),
+            ((24, 30, 82), (88, 28, 135)),
+            ((14, 48, 86), (20, 108, 118)),
+            ((52, 20, 84), (132, 28, 86)),
+            ((22, 38, 82), (68, 48, 138)),
         ]
         top_c, bot_c = palettes[q_idx % len(palettes)]
         for y in range(0, HEIGHT, 4):
@@ -324,37 +471,56 @@ Return ONLY valid JSON:
             b = int(top_c[2] + (bot_c[2] - top_c[2]) * t)
             draw.rectangle([(0, y), (WIDTH, y + 4)], fill=(r, g, b))
 
+        # Playful twinkling background stars in kids_mode
+        if kids_mode:
+            star_coords = [(120, 190), (960, 210), (90, 1460), (985, 1420), (540, 1850)]
+            for si, (sx, sy) in enumerate(star_coords):
+                rad = 6 + ((frame_tick + si) % 3) * 3
+                draw.ellipse([(sx - rad, sy - rad), (sx + rad, sy + rad)], fill=(255, 255, 255))
+
         use_hindi = _has_devanagari(question + " ".join(options) + explanation)
         f_badge = _load_font(34, bold=True, hindi=use_hindi)
         f_hook = _load_font(32, bold=True, hindi=use_hindi)
-        f_q = _load_font(52, bold=True, hindi=use_hindi)
+        f_q = _load_font(48 if kids_mode else 52, bold=True, hindi=use_hindi)
         f_opt = _load_font(40, bold=True, hindi=use_hindi)
         f_timer = _load_font(44, bold=True, hindi=False)
         f_exp = _load_font(34, bold=False, hindi=use_hindi)
 
         # Top badge
-        draw.rounded_rectangle([(80, 95), (360, 165)], radius=32, fill=(244, 63, 94))
-        draw.text((220, 130), f"QUIZ {q_idx + 1} / {total_q}", font=f_badge, fill=(255, 255, 255), anchor="mm")
+        draw.rounded_rectangle([(80, 90), (355, 160)], radius=32, fill=(244, 63, 94))
+        draw.text((217, 125), f"QUIZ {q_idx + 1} / {total_q}", font=f_badge, fill=(255, 255, 255), anchor="mm")
 
-        draw.rounded_rectangle([(390, 95), (1000, 165)], radius=32, fill=(30, 41, 78))
-        draw.text((695, 130), hook_text[:28], font=f_hook, fill=(250, 204, 21), anchor="mm")
+        draw.rounded_rectangle([(385, 90), (1000, 160)], radius=32, fill=(30, 41, 78))
+        draw.text((692, 125), hook_text[:28], font=f_hook, fill=(250, 204, 21), anchor="mm")
 
-        # Question Box
-        draw.rounded_rectangle([(70, 215), (WIDTH - 70, 650)], radius=36, fill=(255, 255, 255))
-        wrapped_q = textwrap.wrap(question, width=26)[:5]
-        q_y = 432 - (len(wrapped_q) * 64) // 2 + 24
-        for line in wrapped_q:
-            draw.text((WIDTH // 2, q_y), line, font=f_q, fill=(15, 23, 42), anchor="mm")
-            q_y += 66
+        # Question Box (with space for word-matched graphic on right when kids_mode is on)
+        q_box_bottom = 615 if kids_mode else 650
+        draw.rounded_rectangle([(70, 205), (WIDTH - 70, q_box_bottom)], radius=36, fill=(255, 255, 255))
+        if kids_mode:
+            visual_type = self._detect_topic_visual(question + " " + explanation)
+            self._draw_topic_graphic(draw, WIDTH - 170, 410, visual_type, frame_tick=frame_tick)
+            wrapped_q = textwrap.wrap(question, width=21)[:5]
+            q_y = 410 - (len(wrapped_q) * 58) // 2 + 22
+            for line in wrapped_q:
+                draw.text((455, q_y), line, font=f_q, fill=(15, 23, 42), anchor="mm")
+                q_y += 60
+        else:
+            wrapped_q = textwrap.wrap(question, width=26)[:5]
+            q_y = 428 - (len(wrapped_q) * 64) // 2 + 24
+            for line in wrapped_q:
+                draw.text((WIDTH // 2, q_y), line, font=f_q, fill=(15, 23, 42), anchor="mm")
+                q_y += 66
 
         # Options A, B, C, D
         letters = ["A", "B", "C", "D"]
-        opt_y = 710
+        opt_y = 665 if kids_mode else 710
+        opt_step = 168 if kids_mode else 185
+        opt_h = 142 if kids_mode else 155
         for idx, opt in enumerate(options[:4]):
             is_correct = idx == correct_index
             if phase == "reveal":
                 if is_correct:
-                    card_fill = (16, 185, 129)  # Emerald Green
+                    card_fill = (16, 185, 129)
                     border_fill = (167, 243, 208)
                     badge_fill = (6, 95, 70)
                     txt_fill = (255, 255, 255)
@@ -370,36 +536,52 @@ Return ONLY valid JSON:
                 txt_fill = (255, 255, 255)
 
             draw.rounded_rectangle(
-                [(75, opt_y), (WIDTH - 75, opt_y + 155)],
+                [(75, opt_y), (WIDTH - 75, opt_y + opt_h)],
                 radius=28,
                 fill=card_fill,
                 outline=border_fill,
                 width=4,
             )
-            draw.rounded_rectangle([(102, opt_y + 32), (192, opt_y + 122)], radius=20, fill=badge_fill)
-            draw.text((147, opt_y + 77), letters[idx], font=f_opt, fill=(255, 255, 255), anchor="mm")
+            draw.rounded_rectangle([(102, opt_y + 26), (190, opt_y + opt_h - 26)], radius=20, fill=badge_fill)
+            draw.text((146, opt_y + opt_h // 2), letters[idx], font=f_opt, fill=(255, 255, 255), anchor="mm")
 
             label_txt = opt[:34] + ("  ✓" if (phase == "reveal" and is_correct) else "")
-            draw.text((225, opt_y + 77), label_txt, font=f_opt, fill=txt_fill, anchor="lm")
-            opt_y += 185
+            draw.text((222, opt_y + opt_h // 2), label_txt, font=f_opt, fill=txt_fill, anchor="lm")
+            opt_y += opt_step
 
-        # Bottom Area: Countdown Bar OR Explanation Reveal
-        bar_y = 1520
+        # Bottom Area: Countdown / Reveal + Kids AI Buddy Mascot!
+        bar_y = 1410 if kids_mode else 1520
         if phase == "countdown":
-            draw.text((WIDTH // 2, bar_y - 45), f"⏱️ THINK FAST: {countdown_sec}s", font=f_timer, fill=(250, 204, 21), anchor="mm")
-            draw.rounded_rectangle([(90, bar_y), (WIDTH - 90, bar_y + 52)], radius=26, fill=(30, 41, 78))
-            fill_w = max(52, int((WIDTH - 180) * max(0.0, min(1.0, countdown_ratio))))
+            draw.text((WIDTH // 2 if not kids_mode else 380, bar_y - 42), f"⏱️ THINK FAST: {countdown_sec}s", font=f_timer, fill=(250, 204, 21), anchor="mm")
+            bar_right = WIDTH - 90 if not kids_mode else 710
+            draw.rounded_rectangle([(90, bar_y), (bar_right, bar_y + 52)], radius=26, fill=(30, 41, 78))
+            fill_w = max(52, int((bar_right - 90) * max(0.0, min(1.0, countdown_ratio))))
             bar_color = (245, 158, 11) if countdown_ratio > 0.35 else (244, 63, 94)
             draw.rounded_rectangle([(90, bar_y), (90 + fill_w, bar_y + 52)], radius=26, fill=bar_color)
         elif phase == "reveal":
-            draw.rounded_rectangle([(75, bar_y - 25), (WIDTH - 75, bar_y + 150)], radius=28, fill=(6, 78, 59), outline=(16, 185, 129), width=3)
-            exp_lines = textwrap.wrap(explanation or f"Correct Answer: {letters[correct_index]}!", width=38)[:3]
-            ey = bar_y + 62 - (len(exp_lines) * 42) // 2 + 16
+            box_right = WIDTH - 75 if not kids_mode else 720
+            draw.rounded_rectangle([(75, bar_y - 25), (box_right, bar_y + 165)], radius=28, fill=(6, 78, 59), outline=(16, 185, 129), width=3)
+            exp_lines = textwrap.wrap(explanation or f"Correct Answer: {letters[correct_index]}!", width=28 if kids_mode else 38)[:3]
+            ey = bar_y + 70 - (len(exp_lines) * 42) // 2 + 14
             for el in exp_lines:
-                draw.text((WIDTH // 2, ey), el, font=f_exp, fill=(236, 253, 245), anchor="mm")
+                draw.text(((75 + box_right) // 2, ey), el, font=f_exp, fill=(236, 253, 245), anchor="mm")
                 ey += 44
         else:
-            draw.text((WIDTH // 2, bar_y + 25), "Comment your answer below! 👇", font=f_exp, fill=(203, 213, 225), anchor="mm")
+            draw.text((380 if kids_mode else WIDTH // 2, bar_y + 35), "Listen carefully! 🎧", font=f_exp, fill=(226, 232, 240), anchor="mm")
+
+        if kids_mode:
+            expr = "happy" if phase == "reveal" else ("thinking" if phase == "countdown" else "curious")
+            mouth_open = (phase in ("question", "reveal")) and (frame_tick % 2 == 0)
+            blink = (frame_tick % 14 == 13)
+            self._draw_kids_mascot(
+                draw,
+                cx=890,
+                cy=1620,
+                expression=expr,
+                mouth_open=mouth_open,
+                blink=blink,
+                frame_tick=frame_tick,
+            )
 
         return img
 
@@ -407,6 +589,7 @@ Return ONLY valid JSON:
         self,
         script_data: Dict[str, Any],
         voice: str = "hi-IN-MadhurNeural",
+        kids_mode: bool = True,
         progress_cb=None,
     ) -> Dict[str, Any]:
         job_tag = f"ai_gen_quiz_{int(time.time())}"
@@ -423,9 +606,10 @@ Return ONLY valid JSON:
         thumb_out = os.path.join(self.output_dir, f"{job_tag}_thumb.jpg")
 
         total_q = len(questions)
+        anim_fps = 6
         for idx, q in enumerate(questions):
             if progress_cb:
-                progress_cb(f"Rendering Quiz Question {idx + 1}/{total_q}...", int(15 + (idx / total_q) * 70))
+                progress_cb(f"Rendering Kids Quiz Question {idx + 1}/{total_q}...", int(15 + (idx / total_q) * 70))
 
             q_text = q.get("question", "")
             opts = q.get("options", ["A", "B", "C", "D"])
@@ -433,26 +617,47 @@ Return ONLY valid JSON:
             explanation = q.get("explanation", "")
             letters = ["A", "B", "C", "D"]
 
-            # 1. Question Card + Voiceover
-            q_img_path = os.path.join(work_dir, f"q_{idx}_ask.png")
+            # 1. Question Card + Talking Mascot Animation + Voiceover
             q_mp3_path = os.path.join(work_dir, f"q_{idx}_ask.mp3")
             q_seg_path = os.path.join(work_dir, f"q_{idx}_ask.mp4")
-
-            ask_img = self._draw_quiz_card(idx, total_q, q_text, opts, correct_idx, "question", hook_text=hook_text)
-            ask_img.save(q_img_path)
-            if not thumb_saved:
-                ask_img.save(thumb_out, quality=92)
-                thumb_saved = True
-
             spoken_ask = f"{q_text}. Option A: {opts[0]}. Option B: {opts[1]}. Option C: {opts[2]}. Option D: {opts[3]}."
             ask_dur, _ = self._run_tts(spoken_ask, voice, q_mp3_path)
-            self._run_ffmpeg([
-                "-loop", "1", "-t", f"{ask_dur:.2f}", "-i", q_img_path,
-                "-i", q_mp3_path,
-                "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
-                "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
-                q_seg_path,
-            ], f"quiz ask {idx}")
+
+            if kids_mode:
+                ask_frames_dir = os.path.join(work_dir, f"ask_{idx}")
+                os.makedirs(ask_frames_dir, exist_ok=True)
+                n_frames = max(6, int(math.ceil(ask_dur * anim_fps)))
+                for f_i in range(n_frames):
+                    ask_img = self._draw_quiz_card(
+                        idx, total_q, q_text, opts, correct_idx, "question",
+                        hook_text=hook_text, kids_mode=True, frame_tick=f_i
+                    )
+                    if not thumb_saved and f_i == 0:
+                        ask_img.save(thumb_out, quality=92)
+                        thumb_saved = True
+                    ask_img.save(os.path.join(ask_frames_dir, f"frame_{f_i:03d}.png"))
+                self._run_ffmpeg([
+                    "-framerate", str(anim_fps),
+                    "-i", os.path.join(ask_frames_dir, "frame_%03d.png"),
+                    "-i", q_mp3_path,
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
+                    "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    q_seg_path,
+                ], f"quiz ask anim {idx}")
+            else:
+                q_img_path = os.path.join(work_dir, f"q_{idx}_ask.png")
+                ask_img = self._draw_quiz_card(idx, total_q, q_text, opts, correct_idx, "question", hook_text=hook_text, kids_mode=False)
+                ask_img.save(q_img_path)
+                if not thumb_saved:
+                    ask_img.save(thumb_out, quality=92)
+                    thumb_saved = True
+                self._run_ffmpeg([
+                    "-loop", "1", "-t", f"{ask_dur:.2f}", "-i", q_img_path,
+                    "-i", q_mp3_path,
+                    "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
+                    "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    q_seg_path,
+                ], f"quiz ask {idx}")
             segments.append(q_seg_path)
 
             # 2. 5-Second Animated Countdown Bar (10 fps -> 50 frames)
@@ -465,7 +670,8 @@ Return ONLY valid JSON:
                 sec_left = max(1, 5 - (f_i // cd_fps))
                 cd_img = self._draw_quiz_card(
                     idx, total_q, q_text, opts, correct_idx, "countdown",
-                    countdown_ratio=ratio, countdown_sec=sec_left, hook_text=hook_text
+                    countdown_ratio=ratio, countdown_sec=sec_left,
+                    hook_text=hook_text, kids_mode=kids_mode, frame_tick=f_i
                 )
                 cd_img.save(os.path.join(cd_frames_dir, f"frame_{f_i:03d}.png"))
 
@@ -480,27 +686,45 @@ Return ONLY valid JSON:
             ], f"quiz countdown {idx}")
             segments.append(cd_seg_path)
 
-            # 3. Answer Reveal Card (Green Highlight) + Voiceover
-            rev_img_path = os.path.join(work_dir, f"q_{idx}_rev.png")
+            # 3. Answer Reveal Card (Green Highlight + Happy Celebrating Mascot) + Voiceover
             rev_mp3_path = os.path.join(work_dir, f"q_{idx}_rev.mp3")
             rev_seg_path = os.path.join(work_dir, f"q_{idx}_rev.mp4")
-
-            rev_img = self._draw_quiz_card(
-                idx, total_q, q_text, opts, correct_idx, "reveal",
-                explanation=explanation, hook_text=hook_text
-            )
-            rev_img.save(rev_img_path)
-
             correct_opt_text = opts[correct_idx] if 0 <= correct_idx < len(opts) else opts[0]
             spoken_rev = f"Correct answer is {letters[correct_idx]}: {correct_opt_text}. {explanation}"
             rev_dur, _ = self._run_tts(spoken_rev, voice, rev_mp3_path)
-            self._run_ffmpeg([
-                "-loop", "1", "-t", f"{rev_dur + 0.4:.2f}", "-i", rev_img_path,
-                "-i", rev_mp3_path,
-                "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
-                "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
-                rev_seg_path,
-            ], f"quiz reveal {idx}")
+
+            if kids_mode:
+                rev_frames_dir = os.path.join(work_dir, f"rev_{idx}")
+                os.makedirs(rev_frames_dir, exist_ok=True)
+                n_rev = max(6, int(math.ceil((rev_dur + 0.4) * anim_fps)))
+                for f_i in range(n_rev):
+                    rev_img = self._draw_quiz_card(
+                        idx, total_q, q_text, opts, correct_idx, "reveal",
+                        explanation=explanation, hook_text=hook_text, kids_mode=True, frame_tick=f_i
+                    )
+                    rev_img.save(os.path.join(rev_frames_dir, f"frame_{f_i:03d}.png"))
+                self._run_ffmpeg([
+                    "-framerate", str(anim_fps),
+                    "-i", os.path.join(rev_frames_dir, "frame_%03d.png"),
+                    "-i", rev_mp3_path,
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
+                    "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    rev_seg_path,
+                ], f"quiz reveal anim {idx}")
+            else:
+                rev_img_path = os.path.join(work_dir, f"q_{idx}_rev.png")
+                rev_img = self._draw_quiz_card(
+                    idx, total_q, q_text, opts, correct_idx, "reveal",
+                    explanation=explanation, hook_text=hook_text, kids_mode=False
+                )
+                rev_img.save(rev_img_path)
+                self._run_ffmpeg([
+                    "-loop", "1", "-t", f"{rev_dur + 0.4:.2f}", "-i", rev_img_path,
+                    "-i", rev_mp3_path,
+                    "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
+                    "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    rev_seg_path,
+                ], f"quiz reveal {idx}")
             segments.append(rev_seg_path)
 
         if progress_cb:
@@ -629,10 +853,34 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         with open(ass_path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines))
 
+    def _create_story_kids_overlay(
+        self,
+        scene_idx: int,
+        total_scenes: int,
+        narration: str,
+        highlight_word: str,
+        out_png: str,
+    ):
+        """Creates a transparent 1080x1920 overlay with keyword-matched graphic + Kids AI Buddy."""
+        overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+        visual_type = self._detect_topic_visual(narration + " " + highlight_word)
+        self._draw_topic_graphic(draw, WIDTH // 2, 240, visual_type, frame_tick=scene_idx)
+
+        if highlight_word:
+            f_badge = _load_font(40, bold=True, hindi=_has_devanagari(highlight_word))
+            draw.rounded_rectangle([(240, 345), (WIDTH - 240, 425)], radius=32, fill=(244, 63, 94, 240), outline=(255, 255, 255, 220), width=3)
+            draw.text((WIDTH // 2, 385), highlight_word[:22], font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
+
+        expr = "happy" if scene_idx == total_scenes - 1 else "curious"
+        self._draw_kids_mascot(draw, cx=890, cy=1620, expression=expr, mouth_open=(scene_idx % 2 == 0), frame_tick=scene_idx)
+        overlay.save(out_png)
+
     def render_story_short(
         self,
         script_data: Dict[str, Any],
         voice: str = "hi-IN-MadhurNeural",
+        kids_mode: bool = True,
         progress_cb=None,
     ) -> Dict[str, Any]:
         job_tag = f"ai_gen_story_{int(time.time())}"
@@ -685,25 +933,53 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             sc_vid = os.path.join(work_dir, f"sc_{idx}.mp4")
             got_pexels = self._fetch_pexels_portrait_video(query, raw_vid)
 
+            overlay_png = os.path.join(work_dir, f"sc_{idx}_overlay.png")
+            if kids_mode:
+                self._create_story_kids_overlay(idx, total_scenes, narration, highlight, overlay_png)
+
             if got_pexels and os.path.exists(raw_vid) and os.path.getsize(raw_vid) > 10000:
-                self._run_ffmpeg([
-                    "-stream_loop", "-1", "-t", f"{dur:.2f}", "-i", raw_vid,
-                    "-i", sc_mp3,
-                    "-vf", f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.08:contrast=1.08",
-                    "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
-                    "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
-                    sc_vid,
-                ], f"story pexels scene {idx}")
+                if kids_mode:
+                    self._run_ffmpeg([
+                        "-stream_loop", "-1", "-t", f"{dur:.2f}", "-i", raw_vid,
+                        "-i", overlay_png,
+                        "-i", sc_mp3,
+                        "-filter_complex", f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.08:contrast=1.08[bg];[bg][1:v]overlay=0:0[v]",
+                        "-map", "[v]", "-map", "2:a",
+                        "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        sc_vid,
+                    ], f"story pexels kids scene {idx}")
+                else:
+                    self._run_ffmpeg([
+                        "-stream_loop", "-1", "-t", f"{dur:.2f}", "-i", raw_vid,
+                        "-i", sc_mp3,
+                        "-vf", f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.08:contrast=1.08",
+                        "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        sc_vid,
+                    ], f"story pexels scene {idx}")
             else:
                 bg_png = os.path.join(work_dir, f"sc_{idx}_bg.png")
-                self._create_fallback_scene_bg(idx, highlight, bg_png)
-                self._run_ffmpeg([
-                    "-loop", "1", "-t", f"{dur:.2f}", "-i", bg_png,
-                    "-i", sc_mp3,
-                    "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
-                    "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
-                    sc_vid,
-                ], f"story fallback scene {idx}")
+                self._create_fallback_scene_bg(idx, "" if kids_mode else highlight, bg_png)
+                if kids_mode:
+                    self._run_ffmpeg([
+                        "-loop", "1", "-t", f"{dur:.2f}", "-i", bg_png,
+                        "-i", overlay_png,
+                        "-i", sc_mp3,
+                        "-filter_complex", "[0:v][1:v]overlay=0:0[v]",
+                        "-map", "[v]", "-map", "2:a",
+                        "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        sc_vid,
+                    ], f"story fallback kids scene {idx}")
+                else:
+                    self._run_ffmpeg([
+                        "-loop", "1", "-t", f"{dur:.2f}", "-i", bg_png,
+                        "-i", sc_mp3,
+                        "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        sc_vid,
+                    ], f"story fallback scene {idx}")
 
             scene_clips.append(sc_vid)
 

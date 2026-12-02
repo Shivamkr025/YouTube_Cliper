@@ -985,6 +985,7 @@ async def ai_gen_render(request):
     language = req_data.get("language", "hinglish")
     voice = req_data.get("voice", "hi-IN-MadhurNeural")
     num_items = int(req_data.get("num_items", 4))
+    kids_mode = bool(req_data.get("kids_mode", True))
     auto_upload = bool(req_data.get("auto_upload", False))
     channel_id = req_data.get("channel_id")
     privacy = req_data.get("privacy", "private")
@@ -1015,9 +1016,9 @@ async def ai_gen_render(request):
                 ai_gen_state["progress"] = pct
 
             if (active_script.get("mode") or mode) == "quiz":
-                res = gen.render_quiz_short(active_script, voice=voice, progress_cb=_cb)
+                res = gen.render_quiz_short(active_script, voice=voice, kids_mode=kids_mode, progress_cb=_cb)
             else:
-                res = gen.render_story_short(active_script, voice=voice, progress_cb=_cb)
+                res = gen.render_story_short(active_script, voice=voice, kids_mode=kids_mode, progress_cb=_cb)
 
             if auto_upload:
                 ai_gen_state["message"] = "Uploading rendered Short to YouTube..."

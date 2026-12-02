@@ -1801,6 +1801,7 @@ async function startAiGenRender(autoUpload = false) {
   const language = document.getElementById("aigen-language")?.value || "hinglish";
   const voice = document.getElementById("aigen-voice")?.value || "hi-IN-MadhurNeural";
   const numItems = parseInt(document.getElementById("aigen-num-items")?.value || "4", 10);
+  const kidsMode = document.getElementById("aigen-kids-mode")?.checked ?? true;
 
   const btnRender = document.getElementById("btn-aigen-render");
   const btnUpload = document.getElementById("btn-aigen-render-upload");
@@ -1823,6 +1824,7 @@ async function startAiGenRender(autoUpload = false) {
         language,
         voice,
         num_items: numItems,
+        kids_mode: kidsMode,
         auto_upload: autoUpload,
         privacy: "private"
       })
