@@ -115,6 +115,16 @@ class ChannelManager:
                 return ch["token_file"]
         return os.path.join(self.base_dir, "token.json")
 
+    def get_client_secrets_path(self, channel_id: Optional[str] = None) -> str:
+        """Returns slot-specific client_secret.json if present, else falls back to root client_secret.json."""
+        meta = self._load_meta()
+        target_id = channel_id or meta.get("default_channel_id")
+        if target_id:
+            slot_secret = os.path.join(self.channels_dir, target_id, "client_secret.json")
+            if os.path.exists(slot_secret):
+                return slot_secret
+        return os.path.join(self.base_dir, "client_secret.json")
+
     def register_channel(self, channel_id: str, creds_json: str, client_file: str) -> Dict[str, Any]:
         ch_dir = os.path.join(self.channels_dir, channel_id)
         os.makedirs(ch_dir, exist_ok=True)

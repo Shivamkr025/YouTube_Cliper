@@ -474,7 +474,11 @@ async def remove_youtube_channel(request):
     return JSONResponse({"success": True, **channel_manager.list_channels()})
 
 async def youtube_auth_flow(request):
-    client_file = os.path.join(BASE_DIR, "client_secret.json")
+    requested_slot = request.query_params.get("slot")
+    if not requested_slot:
+        requested_slot = channel_manager.get_next_available_slot() or "ch_1"
+
+    client_file = channel_manager.get_client_secrets_path(requested_slot)
     if not os.path.exists(client_file):
         alt_path = os.path.join(BASE_DIR, "ai-viral-clipper", "client_secret.json")
         if os.path.exists(alt_path):
@@ -486,10 +490,6 @@ async def youtube_auth_flow(request):
                 "<p>Please download your OAuth client_secret.json from Google Cloud Console and place it into the ai-viral-clipper folder.</p>"
                 "</body>"
             )
-
-    requested_slot = request.query_params.get("slot")
-    if not requested_slot:
-        requested_slot = channel_manager.get_next_available_slot() or "ch_1"
 
     try:
         import wsgiref.simple_server
@@ -624,7 +624,7 @@ async def upload_to_youtube(request):
     try:
         token_path = channel_manager.get_token_path(channel_id)
         uploader = YouTubeUploader(
-            client_secrets_file=os.path.join(BASE_DIR, "client_secret.json"),
+            client_secrets_file=channel_manager.get_client_secrets_path(channel_id),
             token_file=token_path
         )
         await asyncio.to_thread(uploader.authenticate)
@@ -655,7 +655,7 @@ async def batch_schedule_youtube(request):
 
     token_path = channel_manager.get_token_path(channel_id)
     uploader = YouTubeUploader(
-        client_secrets_file=os.path.join(BASE_DIR, "client_secret.json"),
+        client_secrets_file=channel_manager.get_client_secrets_path(channel_id),
         token_file=token_path
     )
     try:
@@ -1027,7 +1027,7 @@ async def ai_gen_render(request):
                 thumb_path = video_path.replace(".mp4", "_thumb.jpg")
                 token_path = channel_manager.get_token_path(channel_id)
                 uploader = YouTubeUploader(
-                    client_secrets_file=os.path.join(BASE_DIR, "client_secret.json"),
+                    client_secrets_file=channel_manager.get_client_secrets_path(channel_id),
                     token_file=token_path,
                 )
                 uploader.authenticate()
