@@ -265,27 +265,55 @@ Return ONLY valid JSON:
         data["mode"] = mode
         return data
 
+    def _clean_tts_text(self, text: str) -> str:
+        # Remove emojis/non-speech symbols while keeping Devanagari, Latin, digits, and punctuation
+        cleaned = re.sub(r"[^\w\s.,!?;:'\"()\-\u0900-\u097F]", " ", text or "")
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        return cleaned or "Hello friends, let us begin!"
+
     async def _tts_with_boundaries(
         self, text: str, voice: str, out_mp3: str
     ) -> Tuple[float, List[Dict[str, Any]]]:
         """Generates Edge-TTS MP3 and captures WordBoundary timestamps (in seconds)."""
-        communicate = edge_tts.Communicate(text, voice)
-        boundaries: List[Dict[str, Any]] = []
-        with open(out_mp3, "wb") as f:
-            async for chunk in communicate.stream():
-                ctype = chunk.get("type")
-                if ctype == "audio":
-                    f.write(chunk["data"])
-                elif ctype == "WordBoundary":
-                    start_s = chunk.get("offset", 0) / 10_000_000.0
-                    dur_s = chunk.get("duration", 0) / 10_000_000.0
-                    boundaries.append({
-                        "text": chunk.get("text", ""),
-                        "start": start_s,
-                        "end": start_s + max(dur_s, 0.15),
-                    })
-        dur = self._get_media_duration(out_mp3)
-        return dur, boundaries
+        clean_text = self._clean_tts_text(text)
+        fallback_voices = [
+            voice,
+            "en-IN-PrabhatNeural",
+            "hi-IN-SwaraNeural",
+            "en-IN-NeerjaNeural",
+            "en-US-ChristopherNeural",
+        ]
+        # Deduplicate while preserving order
+        seen = set()
+        candidates = [v for v in fallback_voices if v and not (v in seen or seen.add(v))]
+
+        last_err = None
+        for v in candidates:
+            try:
+                communicate = edge_tts.Communicate(clean_text, v)
+                boundaries: List[Dict[str, Any]] = []
+                got_audio = False
+                with open(out_mp3, "wb") as f:
+                    async for chunk in communicate.stream():
+                        ctype = chunk.get("type")
+                        if ctype == "audio":
+                            f.write(chunk["data"])
+                            got_audio = True
+                        elif ctype == "WordBoundary":
+                            start_s = chunk.get("offset", 0) / 10_000_000.0
+                            dur_s = chunk.get("duration", 0) / 10_000_000.0
+                            boundaries.append({
+                                "text": chunk.get("text", ""),
+                                "start": start_s,
+                                "end": start_s + max(dur_s, 0.15),
+                            })
+                if got_audio and os.path.exists(out_mp3) and os.path.getsize(out_mp3) > 100:
+                    dur = self._get_media_duration(out_mp3)
+                    return dur, boundaries
+            except Exception as ex:
+                last_err = ex
+                logger.warning(f"Edge-TTS voice '{v}' failed ({ex}); trying fallback...")
+        raise RuntimeError(f"All Edge-TTS voices failed: {last_err}")
 
     def _run_tts(self, text: str, voice: str, out_mp3: str) -> Tuple[float, List[Dict[str, Any]]]:
         return asyncio.run(self._tts_with_boundaries(text, voice, out_mp3))

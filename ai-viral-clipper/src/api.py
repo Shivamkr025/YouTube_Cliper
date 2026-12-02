@@ -983,7 +983,7 @@ async def ai_gen_render(request):
     topic = (req_data.get("topic") or "").strip()
     mode = req_data.get("mode", "quiz")
     language = req_data.get("language", "hinglish")
-    voice = req_data.get("voice", "hi-IN-MadhurNeural")
+    voice = req_data.get("voice", "en-IN-PrabhatNeural")
     num_items = int(req_data.get("num_items", 4))
     kids_mode = bool(req_data.get("kids_mode", True))
     auto_upload = bool(req_data.get("auto_upload", False))
