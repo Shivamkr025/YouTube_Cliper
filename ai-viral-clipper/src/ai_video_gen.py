@@ -650,17 +650,33 @@ Return ONLY valid JSON:
 
         if kids_mode:
             expr = "happy" if phase == "reveal" else ("thinking" if phase == "countdown" else "curious")
-            mouth_open = (phase in ("question", "reveal")) and (frame_tick % 2 == 0)
-            blink = (frame_tick % 14 == 13)
-            self._draw_kids_mascot(
-                draw,
-                cx=890,
-                cy=1620,
-                expression=expr,
-                mouth_open=mouth_open,
-                blink=blink,
-                frame_tick=frame_tick,
+            char_path = self.vault.find_best_asset(character_role or "boy child", categories=["characters"])
+            expr_query = (
+                "partying beaming star_struck" if expr == "happy"
+                else ("thinking monocle" if expr == "thinking" else "astonished grinning")
             )
+            expr_path = self.vault.find_best_asset(expr_query, categories=["expressions"])
+
+            if char_path:
+                # Glowing 3D Character Stage (bottom-right)
+                ring_color = (16, 185, 129) if expr == "happy" else ((250, 204, 21) if expr == "thinking" else (99, 102, 241))
+                draw.ellipse([(765, 1495), (1015, 1745)], fill=(30, 41, 78), outline=ring_color, width=6)
+                self._paste_3d_asset(img, char_path, 890, 1620, target_size=210, bob_tick=frame_tick)
+                if expr_path:
+                    draw.ellipse([(710, 1475), (820, 1585)], fill=(15, 23, 42), outline=(255, 255, 255), width=3)
+                    self._paste_3d_asset(img, expr_path, 765, 1530, target_size=90, bob_tick=frame_tick + 1)
+            else:
+                mouth_open = (phase in ("question", "reveal")) and (frame_tick % 2 == 0)
+                blink = (frame_tick % 14 == 13)
+                self._draw_kids_mascot(
+                    draw,
+                    cx=890,
+                    cy=1620,
+                    expression=expr,
+                    mouth_open=mouth_open,
+                    blink=blink,
+                    frame_tick=frame_tick,
+                )
 
         return img
 
@@ -675,9 +691,12 @@ Return ONLY valid JSON:
             "-i", video_path,
             "-stream_loop", "-1", "-i", bgm_path,
             "-filter_complex",
-            f"[0:a]volume=1.0[vo];[1:a]volume={bgm_volume}[bgm];[vo][bgm]amix=inputs=2:duration=first:dropout_transition=2[a]",
+            f"[0:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=1.0[vo];"
+            f"[1:a]aformat=sample_rates=44100:channel_layouts=stereo,volume={bgm_volume}[bgm];"
+            f"[vo][bgm]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]",
             "-map", "0:v", "-map", "[a]",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+            "-movflags", "+faststart", "-shortest",
             out_path,
         ], "mix bgm")
         return out_path
@@ -741,7 +760,7 @@ Return ONLY valid JSON:
                     "-i", os.path.join(ask_frames_dir, "frame_%03d.png"),
                     "-i", q_mp3_path,
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
-                    "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                     q_seg_path,
                 ], f"quiz ask anim {idx}")
             else:
@@ -755,7 +774,7 @@ Return ONLY valid JSON:
                     "-loop", "1", "-t", f"{ask_dur:.2f}", "-i", q_img_path,
                     "-i", q_mp3_path,
                     "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
-                    "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                     q_seg_path,
                 ], f"quiz ask {idx}")
             segments.append(q_seg_path)
@@ -782,7 +801,7 @@ Return ONLY valid JSON:
                 "-i", os.path.join(cd_frames_dir, "frame_%03d.png"),
                 "-f", "lavfi", "-t", "5", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
-                "-c:a", "aac", "-b:a", "192k", "-shortest",
+                "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                 cd_seg_path,
             ], f"quiz countdown {idx}")
             segments.append(cd_seg_path)
@@ -812,10 +831,13 @@ Return ONLY valid JSON:
                         "-i", os.path.join(rev_frames_dir, "frame_%03d.png"),
                         "-i", rev_mp3_path,
                         "-i", cel_wav,
-                        "-filter_complex", "[1:a]volume=1.0[vo];[2:a]volume=0.45[sfx];[vo][sfx]amix=inputs=2:duration=first:dropout_transition=2[a]",
+                        "-filter_complex",
+                        "[1:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=1.0[vo];"
+                        "[2:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=0.35[sfx];"
+                        "[vo][sfx]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]",
                         "-map", "0:v", "-map", "[a]",
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
-                        "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                         rev_seg_path,
                     ], f"quiz reveal anim {idx}")
                 else:
@@ -824,7 +846,7 @@ Return ONLY valid JSON:
                         "-i", os.path.join(rev_frames_dir, "frame_%03d.png"),
                         "-i", rev_mp3_path,
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
-                        "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                         rev_seg_path,
                     ], f"quiz reveal anim {idx}")
             else:
@@ -838,7 +860,7 @@ Return ONLY valid JSON:
                     "-loop", "1", "-t", f"{rev_dur + 0.4:.2f}", "-i", rev_img_path,
                     "-i", rev_mp3_path,
                     "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
-                    "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                     rev_seg_path,
                 ], f"quiz reveal {idx}")
             segments.append(rev_seg_path)
@@ -948,7 +970,7 @@ PlayResY: {HEIGHT}
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{font_name},74,&H0000FFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,5,60,60,180,1
+Style: Default,{font_name},68,&H0000FFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,360,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -1003,12 +1025,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             draw.text((WIDTH // 2, 617), highlight_word[:22], font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
 
         expr = "happy" if scene_idx == total_scenes - 1 else (character_mood or "curious")
-        self._draw_kids_mascot(draw, cx=890, cy=1620, expression=expr, mouth_open=(scene_idx % 2 == 0), frame_tick=scene_idx)
+        roles = ["boy", "girl", "astronaut", "artist"]
+        char_path = self.vault.find_best_asset(roles[scene_idx % len(roles)], categories=["characters"])
+        if char_path:
+            draw.ellipse([(765, 1495), (1015, 1745)], fill=(15, 23, 42, 200), outline=(56, 189, 248, 230), width=5)
+            self._paste_3d_asset(overlay, char_path, 890, 1620, target_size=210, bob_tick=scene_idx)
+        else:
+            self._draw_kids_mascot(draw, cx=890, cy=1620, expression=expr, mouth_open=(scene_idx % 2 == 0), frame_tick=scene_idx)
 
         # Also show matching 3D Expression badge on bottom-left
         expr_path = self.vault.get_character_by_role("boy", expression=expr)
         if expr_path:
-            self._paste_3d_asset(overlay, expr_path, 180, 1630, target_size=170, bob_tick=scene_idx + 1)
+            draw.ellipse([(85, 1535), (275, 1725)], fill=(15, 23, 42, 190), outline=(250, 204, 21, 220), width=4)
+            self._paste_3d_asset(overlay, expr_path, 180, 1630, target_size=155, bob_tick=scene_idx + 1)
 
         overlay.save(out_png)
 
@@ -1100,10 +1129,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         "-filter_complex",
                         f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.04:contrast=1.1[bg];"
                         f"[bg][1:v]overlay=0:0[v];"
-                        f"[2:a]volume=1.0[vo];[3:a]volume=0.35[sfx];[vo][sfx]amix=inputs=2:duration=first:dropout_transition=2[a]",
+                        f"[2:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=1.0[vo];"
+                        f"[3:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=0.30[sfx];"
+                        f"[vo][sfx]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]",
                         "-map", "[v]", "-map", "[a]",
                         "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
-                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                         sc_vid,
                     ], f"story motion kids scene {idx}")
                 elif kids_mode:
@@ -1114,7 +1145,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         "-filter_complex", f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.04:contrast=1.1[bg];[bg][1:v]overlay=0:0[v]",
                         "-map", "[v]", "-map", "2:a",
                         "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
-                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                         sc_vid,
                     ], f"story motion kids scene {idx}")
                 else:
@@ -1123,7 +1154,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         "-i", sc_mp3,
                         "-vf", f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.06:contrast=1.08",
                         "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
-                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                         sc_vid,
                     ], f"story motion scene {idx}")
             else:
@@ -1137,7 +1168,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         "-filter_complex", "[0:v][1:v]overlay=0:0[v]",
                         "-map", "[v]", "-map", "2:a",
                         "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
-                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                         sc_vid,
                     ], f"story fallback kids scene {idx}")
                 else:
@@ -1145,7 +1176,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                         "-loop", "1", "-t", f"{dur:.2f}", "-i", bg_png,
                         "-i", sc_mp3,
                         "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
-                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-shortest",
                         sc_vid,
                     ], f"story fallback scene {idx}")
 
