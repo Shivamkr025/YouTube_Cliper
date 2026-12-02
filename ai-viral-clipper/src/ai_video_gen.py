@@ -23,6 +23,8 @@ import requests
 import edge_tts
 from PIL import Image, ImageDraw, ImageFont
 
+from src.asset_vault import AssetVault
+
 logger = logging.getLogger(__name__)
 
 WIDTH = 1080
@@ -109,6 +111,8 @@ class AIVideoGenerator:
         os.makedirs(self.temp_dir, exist_ok=True)
         os.makedirs(self.output_dir, exist_ok=True)
         self.ffmpeg_path = _find_ffmpeg()
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.vault = AssetVault(os.path.join(base_dir, "assets"))
 
     def _call_gemini(self, prompt: str) -> str:
         from google import genai
@@ -196,7 +200,7 @@ Language: {lang_instruction}
 Rules:
 - Each question must be concise (under 95 characters) so it fits cleanly on a 9:16 mobile card.
 - Exactly 4 short options per question (each under 32 characters).
-- Include `correct_index` (0, 1, 2, or 3) and a punchy 1-line `explanation` (under 80 characters).
+- Include `correct_index` (0, 1, 2, or 3), a punchy 1-line `explanation` (under 80 characters), `prop_keyword` (2-3 simple ENGLISH words for 3D icon lookup, e.g. "ringed planet", "lion", "microscope", "rocket", "trophy"), and `character_role` ("boy", "girl", "male", or "female").
 - Also generate SEO-optimized YouTube `title` (with #Shorts), `description`, and `tags` (list of 8-12 strings).
 
 Return ONLY valid JSON:
@@ -211,7 +215,9 @@ Return ONLY valid JSON:
       "question": "...",
       "options": ["...", "...", "...", "..."],
       "correct_index": 0,
-      "explanation": "..."
+      "explanation": "...",
+      "prop_keyword": "ringed planet",
+      "character_role": "boy"
     }}
   ]
 }}
@@ -222,12 +228,15 @@ Create a 45-second viral YouTube Shorts Story/Facts script on the topic: "{topic
 Language: {lang_instruction}
 
 Rules:
-- Break the 45-second script into 5 to 7 fast-paced scenes.
+- Break the 45-second script into 7 to 9 fast-paced scenes (each scene ~4-5 seconds so visuals change every 4-5 seconds!).
 - Scene 1 MUST be a scroll-stopping 3-second hook.
 - Total spoken words across all scenes should be around 95-115 words (~40-48 seconds).
 - For each scene, provide:
-  - `narration`: spoken voiceover line for that scene
-  - `pexels_query`: 2-4 simple ENGLISH keywords for Pexels portrait stock video search (always English even if narration is Hindi/Hinglish!)
+  - `narration`: spoken voiceover line for that scene (10-16 words)
+  - `prop_keyword`: 2-3 simple ENGLISH keywords for our 3D Prop Vault (e.g. "rocket", "brain", "earth", "money", "lion", "fire", "trophy", "microscope")
+  - `character_mood`: one of "curious", "thinking", "happy", "excited"
+  - `bg_theme`: one of "cosmic_purple", "cyber_navy", "crimson_energy", "emerald_deep", "golden_royal", "kids_bright"
+  - `pexels_query`: 2-4 simple ENGLISH keywords for stock video search
   - `highlight_word`: 1-2 word badge shown at top of screen
 - Also generate SEO-optimized YouTube `title` (with #Shorts), `description`, and `tags` (list of 8-12 strings).
 
@@ -240,6 +249,9 @@ Return ONLY valid JSON:
   "scenes": [
     {{
       "narration": "...",
+      "prop_keyword": "rocket space",
+      "character_mood": "excited",
+      "bg_theme": "cosmic_purple",
       "pexels_query": "galaxy stars dark",
       "highlight_word": "MIND BLOWN"
     }}
@@ -290,6 +302,35 @@ Return ONLY valid JSON:
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode != 0:
             raise RuntimeError(f"{desc} failed: {proc.stderr.strip()}")
+
+    def _paste_3d_asset(
+        self,
+        base_img: Image.Image,
+        asset_path: Optional[str],
+        cx: int,
+        cy: int,
+        target_size: int = 160,
+        bob_tick: int = 0,
+    ) -> bool:
+        """Pastes a transparent 3D PNG prop/character onto base_img with smooth vertical bobbing."""
+        if not asset_path or not os.path.exists(asset_path):
+            return False
+        try:
+            with Image.open(asset_path) as icon:
+                rgba = icon.convert("RGBA")
+                rgba.thumbnail((target_size, target_size), Image.Resampling.LANCZOS)
+                bob = int(math.sin(bob_tick * 0.65) * 7)
+                px = int(cx - rgba.width // 2)
+                py = int(cy - rgba.height // 2 + bob)
+                if base_img.mode != "RGBA":
+                    tmp = base_img.convert("RGBA")
+                    tmp.alpha_composite(rgba, (px, py))
+                    base_img.paste(tmp.convert("RGB"))
+                else:
+                    base_img.alpha_composite(rgba, (px, py))
+                return True
+        except Exception:
+            return False
 
     # ------------------------------------------------------------------
     # KIDS AI MASCOT & WORD-MATCHED CARTOON GRAPHICS
@@ -454,6 +495,8 @@ Return ONLY valid JSON:
         hook_text: str = "TEST YOUR BRAIN!",
         kids_mode: bool = True,
         frame_tick: int = 0,
+        prop_keyword: str = "",
+        character_role: str = "boy",
     ) -> Image.Image:
         img = Image.new("RGB", (WIDTH, HEIGHT), (15, 18, 40))
         draw = ImageDraw.Draw(img)
@@ -497,8 +540,14 @@ Return ONLY valid JSON:
         q_box_bottom = 615 if kids_mode else 650
         draw.rounded_rectangle([(70, 205), (WIDTH - 70, q_box_bottom)], radius=36, fill=(255, 255, 255))
         if kids_mode:
-            visual_type = self._detect_topic_visual(question + " " + explanation)
-            self._draw_topic_graphic(draw, WIDTH - 170, 410, visual_type, frame_tick=frame_tick)
+            prop_path = self.vault.find_best_asset(
+                f"{prop_keyword} {question} {explanation}",
+                categories=["props", "gestures"],
+            )
+            draw.ellipse([(WIDTH - 255, 325), (WIDTH - 85, 495)], fill=(238, 242, 255), outline=(99, 102, 241), width=4)
+            if not self._paste_3d_asset(img, prop_path, WIDTH - 170, 410, target_size=140, bob_tick=frame_tick):
+                visual_type = self._detect_topic_visual(question + " " + explanation)
+                self._draw_topic_graphic(draw, WIDTH - 170, 410, visual_type, frame_tick=frame_tick)
             wrapped_q = textwrap.wrap(question, width=21)[:5]
             q_y = 410 - (len(wrapped_q) * 58) // 2 + 22
             for line in wrapped_q:
@@ -615,6 +664,8 @@ Return ONLY valid JSON:
             opts = q.get("options", ["A", "B", "C", "D"])
             correct_idx = int(q.get("correct_index", 0))
             explanation = q.get("explanation", "")
+            prop_kw = q.get("prop_keyword", "")
+            char_role = q.get("character_role", "boy")
             letters = ["A", "B", "C", "D"]
 
             # 1. Question Card + Talking Mascot Animation + Voiceover
@@ -630,7 +681,8 @@ Return ONLY valid JSON:
                 for f_i in range(n_frames):
                     ask_img = self._draw_quiz_card(
                         idx, total_q, q_text, opts, correct_idx, "question",
-                        hook_text=hook_text, kids_mode=True, frame_tick=f_i
+                        hook_text=hook_text, kids_mode=True, frame_tick=f_i,
+                        prop_keyword=prop_kw, character_role=char_role
                     )
                     if not thumb_saved and f_i == 0:
                         ask_img.save(thumb_out, quality=92)
@@ -646,7 +698,7 @@ Return ONLY valid JSON:
                 ], f"quiz ask anim {idx}")
             else:
                 q_img_path = os.path.join(work_dir, f"q_{idx}_ask.png")
-                ask_img = self._draw_quiz_card(idx, total_q, q_text, opts, correct_idx, "question", hook_text=hook_text, kids_mode=False)
+                ask_img = self._draw_quiz_card(idx, total_q, q_text, opts, correct_idx, "question", hook_text=hook_text, kids_mode=False, prop_keyword=prop_kw, character_role=char_role)
                 ask_img.save(q_img_path)
                 if not thumb_saved:
                     ask_img.save(thumb_out, quality=92)
@@ -671,7 +723,8 @@ Return ONLY valid JSON:
                 cd_img = self._draw_quiz_card(
                     idx, total_q, q_text, opts, correct_idx, "countdown",
                     countdown_ratio=ratio, countdown_sec=sec_left,
-                    hook_text=hook_text, kids_mode=kids_mode, frame_tick=f_i
+                    hook_text=hook_text, kids_mode=kids_mode, frame_tick=f_i,
+                    prop_keyword=prop_kw, character_role=char_role
                 )
                 cd_img.save(os.path.join(cd_frames_dir, f"frame_{f_i:03d}.png"))
 
@@ -686,13 +739,14 @@ Return ONLY valid JSON:
             ], f"quiz countdown {idx}")
             segments.append(cd_seg_path)
 
-            # 3. Answer Reveal Card (Green Highlight + Happy Celebrating Mascot) + Voiceover
+            # 3. Answer Reveal Card (Green Highlight + Happy Celebrating Mascot + Celebrate SFX) + Voiceover
             rev_mp3_path = os.path.join(work_dir, f"q_{idx}_rev.mp3")
             rev_seg_path = os.path.join(work_dir, f"q_{idx}_rev.mp4")
             correct_opt_text = opts[correct_idx] if 0 <= correct_idx < len(opts) else opts[0]
             spoken_rev = f"Correct answer is {letters[correct_idx]}: {correct_opt_text}. {explanation}"
             rev_dur, _ = self._run_tts(spoken_rev, voice, rev_mp3_path)
 
+            cel_wav = os.path.join(self.vault.sfx_dir, "celebrate.wav")
             if kids_mode:
                 rev_frames_dir = os.path.join(work_dir, f"rev_{idx}")
                 os.makedirs(rev_frames_dir, exist_ok=True)
@@ -700,17 +754,31 @@ Return ONLY valid JSON:
                 for f_i in range(n_rev):
                     rev_img = self._draw_quiz_card(
                         idx, total_q, q_text, opts, correct_idx, "reveal",
-                        explanation=explanation, hook_text=hook_text, kids_mode=True, frame_tick=f_i
+                        explanation=explanation, hook_text=hook_text, kids_mode=True, frame_tick=f_i,
+                        prop_keyword=prop_kw, character_role=char_role
                     )
                     rev_img.save(os.path.join(rev_frames_dir, f"frame_{f_i:03d}.png"))
-                self._run_ffmpeg([
-                    "-framerate", str(anim_fps),
-                    "-i", os.path.join(rev_frames_dir, "frame_%03d.png"),
-                    "-i", rev_mp3_path,
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
-                    "-c:a", "aac", "-b:a", "192k", "-shortest",
-                    rev_seg_path,
-                ], f"quiz reveal anim {idx}")
+                if os.path.exists(cel_wav):
+                    self._run_ffmpeg([
+                        "-framerate", str(anim_fps),
+                        "-i", os.path.join(rev_frames_dir, "frame_%03d.png"),
+                        "-i", rev_mp3_path,
+                        "-i", cel_wav,
+                        "-filter_complex", "[1:a]volume=1.0[vo];[2:a]volume=0.45[sfx];[vo][sfx]amix=inputs=2:duration=first:dropout_transition=2[a]",
+                        "-map", "0:v", "-map", "[a]",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
+                        "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        rev_seg_path,
+                    ], f"quiz reveal anim {idx}")
+                else:
+                    self._run_ffmpeg([
+                        "-framerate", str(anim_fps),
+                        "-i", os.path.join(rev_frames_dir, "frame_%03d.png"),
+                        "-i", rev_mp3_path,
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
+                        "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        rev_seg_path,
+                    ], f"quiz reveal anim {idx}")
             else:
                 rev_img_path = os.path.join(work_dir, f"q_{idx}_rev.png")
                 rev_img = self._draw_quiz_card(
@@ -860,20 +928,36 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         narration: str,
         highlight_word: str,
         out_png: str,
+        prop_keyword: str = "",
+        character_mood: str = "curious",
     ):
-        """Creates a transparent 1080x1920 overlay with keyword-matched graphic + Kids AI Buddy."""
+        """Creates a transparent 1080x1920 overlay with 3D Asset Vault Prop + 3D Character + Kids Buddy."""
         overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
-        visual_type = self._detect_topic_visual(narration + " " + highlight_word)
-        self._draw_topic_graphic(draw, WIDTH // 2, 240, visual_type, frame_tick=scene_idx)
+
+        # Center-top glowing glass showcase for the 3D Prop (changes every 4-5s beat!)
+        draw.ellipse([(WIDTH // 2 - 175, 195), (WIDTH // 2 + 175, 545)], fill=(15, 23, 42, 165), outline=(250, 204, 21, 220), width=5)
+        prop_path = self.vault.find_best_asset(
+            f"{prop_keyword} {narration} {highlight_word}",
+            categories=["props", "gestures"],
+        )
+        if not self._paste_3d_asset(overlay, prop_path, WIDTH // 2, 370, target_size=260, bob_tick=scene_idx):
+            visual_type = self._detect_topic_visual(narration + " " + highlight_word)
+            self._draw_topic_graphic(draw, WIDTH // 2, 370, visual_type, frame_tick=scene_idx)
 
         if highlight_word:
-            f_badge = _load_font(40, bold=True, hindi=_has_devanagari(highlight_word))
-            draw.rounded_rectangle([(240, 345), (WIDTH - 240, 425)], radius=32, fill=(244, 63, 94, 240), outline=(255, 255, 255, 220), width=3)
-            draw.text((WIDTH // 2, 385), highlight_word[:22], font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
+            f_badge = _load_font(42, bold=True, hindi=_has_devanagari(highlight_word))
+            draw.rounded_rectangle([(200, 575), (WIDTH - 200, 660)], radius=34, fill=(244, 63, 94, 240), outline=(255, 255, 255, 230), width=3)
+            draw.text((WIDTH // 2, 617), highlight_word[:22], font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
 
-        expr = "happy" if scene_idx == total_scenes - 1 else "curious"
+        expr = "happy" if scene_idx == total_scenes - 1 else (character_mood or "curious")
         self._draw_kids_mascot(draw, cx=890, cy=1620, expression=expr, mouth_open=(scene_idx % 2 == 0), frame_tick=scene_idx)
+
+        # Also show matching 3D Expression badge on bottom-left
+        expr_path = self.vault.get_character_by_role("boy", expression=expr)
+        if expr_path:
+            self._paste_3d_asset(overlay, expr_path, 180, 1630, target_size=170, bob_tick=scene_idx + 1)
+
         overlay.save(out_png)
 
     def render_story_short(
@@ -933,31 +1017,63 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             sc_vid = os.path.join(work_dir, f"sc_{idx}.mp4")
             got_pexels = self._fetch_pexels_portrait_video(query, raw_vid)
 
+            # Fallback to local deep-color animated 9:16 motion backgrounds if Pexels isn't available!
+            if not (got_pexels and os.path.exists(raw_vid) and os.path.getsize(raw_vid) > 10000):
+                bg_theme = sc.get("bg_theme", "")
+                idx_data = self.vault.load_index()
+                bgs = idx_data.get("backgrounds", [])
+                chosen_bg = next((b["path"] for b in bgs if bg_theme and bg_theme in b["name"]), None)
+                if not chosen_bg and bgs:
+                    chosen_bg = bgs[idx % len(bgs)]["path"]
+                if chosen_bg and os.path.exists(chosen_bg):
+                    raw_vid = chosen_bg
+                    got_pexels = True
+
             overlay_png = os.path.join(work_dir, f"sc_{idx}_overlay.png")
             if kids_mode:
-                self._create_story_kids_overlay(idx, total_scenes, narration, highlight, overlay_png)
+                self._create_story_kids_overlay(
+                    idx, total_scenes, narration, highlight, overlay_png,
+                    prop_keyword=sc.get("prop_keyword", ""),
+                    character_mood=sc.get("character_mood", "curious"),
+                )
 
+            pop_wav = os.path.join(self.vault.sfx_dir, "pop.wav")
             if got_pexels and os.path.exists(raw_vid) and os.path.getsize(raw_vid) > 10000:
-                if kids_mode:
+                if kids_mode and os.path.exists(pop_wav):
                     self._run_ffmpeg([
                         "-stream_loop", "-1", "-t", f"{dur:.2f}", "-i", raw_vid,
                         "-i", overlay_png,
                         "-i", sc_mp3,
-                        "-filter_complex", f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.08:contrast=1.08[bg];[bg][1:v]overlay=0:0[v]",
+                        "-i", pop_wav,
+                        "-filter_complex",
+                        f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.04:contrast=1.1[bg];"
+                        f"[bg][1:v]overlay=0:0[v];"
+                        f"[2:a]volume=1.0[vo];[3:a]volume=0.35[sfx];[vo][sfx]amix=inputs=2:duration=first:dropout_transition=2[a]",
+                        "-map", "[v]", "-map", "[a]",
+                        "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
+                        "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
+                        sc_vid,
+                    ], f"story motion kids scene {idx}")
+                elif kids_mode:
+                    self._run_ffmpeg([
+                        "-stream_loop", "-1", "-t", f"{dur:.2f}", "-i", raw_vid,
+                        "-i", overlay_png,
+                        "-i", sc_mp3,
+                        "-filter_complex", f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.04:contrast=1.1[bg];[bg][1:v]overlay=0:0[v]",
                         "-map", "[v]", "-map", "2:a",
                         "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
                         "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
                         sc_vid,
-                    ], f"story pexels kids scene {idx}")
+                    ], f"story motion kids scene {idx}")
                 else:
                     self._run_ffmpeg([
                         "-stream_loop", "-1", "-t", f"{dur:.2f}", "-i", raw_vid,
                         "-i", sc_mp3,
-                        "-vf", f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.08:contrast=1.08",
+                        "-vf", f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},eq=brightness=-0.06:contrast=1.08",
                         "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
                         "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
                         sc_vid,
-                    ], f"story pexels scene {idx}")
+                    ], f"story motion scene {idx}")
             else:
                 bg_png = os.path.join(work_dir, f"sc_{idx}_bg.png")
                 self._create_fallback_scene_bg(idx, "" if kids_mode else highlight, bg_png)
