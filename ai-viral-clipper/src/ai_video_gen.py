@@ -120,18 +120,26 @@ class AIVideoGenerator:
         if not keys:
             raise RuntimeError("GEMINI_API_KEY is not configured. Please add it in API Keys & Cookies.")
 
+        candidate_models = [
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-3.8-flash",
+            "gemini-2.5-flash",
+        ]
         last_err = None
         for idx, key in enumerate(keys):
-            try:
-                client = genai.Client(api_key=key)
-                resp = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=prompt,
-                )
-                return resp.text or ""
-            except Exception as e:
-                last_err = e
-                logger.warning(f"Gemini key #{idx + 1} failed: {e}")
+            client = genai.Client(api_key=key)
+            for model_name in candidate_models:
+                try:
+                    resp = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                    )
+                    if resp.text:
+                        return resp.text
+                except Exception as e:
+                    last_err = e
+                    logger.warning(f"Gemini key #{idx + 1} model '{model_name}' failed: {e}")
         raise RuntimeError(f"Gemini API error: {last_err}")
 
     def find_ideas(self, niche: str = "", mode: str = "quiz", language: str = "hinglish") -> List[Dict[str, str]]:
