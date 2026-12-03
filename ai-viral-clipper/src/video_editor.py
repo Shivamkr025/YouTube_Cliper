@@ -129,6 +129,10 @@ class VideoEditor:
                 })
 
         if not clip_words and fallback_caption_text:
+            if isinstance(fallback_caption_text, list):
+                fallback_caption_text = " ".join(str(x) for x in fallback_caption_text if x)
+            else:
+                fallback_caption_text = str(fallback_caption_text)
             tokens = [t.strip() for t in fallback_caption_text.split() if t.strip()]
             clip_dur = max(2.0, (clip_end - clip_start) / speed_factor)
             step = min(0.55, clip_dur / max(1, len(tokens)))
