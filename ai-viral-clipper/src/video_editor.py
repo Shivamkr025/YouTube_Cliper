@@ -17,6 +17,7 @@ from typing import List, Dict, Any, Optional, Tuple
 import cv2
 import numpy as np
 from src.caption_utils import detect_existing_captions, convert_words_to_hinglish
+from src.clip_enhancer import ClipEnhancer
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -363,6 +364,24 @@ class VideoEditor:
             ]
             logger.info("Executing clean fallback crop render...")
             subprocess.run(fallback_cmd, check=True)
+
+        # Post-cut Pro Enhancements: subtle voice tweak + 4-5 SFX + smooth BGM + 3D assets + 5s Subscribe Outro
+        try:
+            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            enhancer = ClipEnhancer(ffmpeg_path=self.ffmpeg_path, base_dir=base_dir, temp_dir=self.temp_dir)
+            effective_bgm_vol = 0.0 if (bgm_path and os.path.exists(bgm_path)) else max(0.09, min(0.16, bgm_volume or 0.11))
+            enhancer.enhance_clip(
+                clip_path=final_output_path,
+                clip_data=clip_data,
+                words_data=words_data,
+                bgm_path=None,
+                bgm_volume=effective_bgm_vol,
+                voice_pitch_shift=1.035,
+                add_outro=True,
+            )
+            logger.info("✅ Applied Pro ClipEnhancer (voice tweak, 4-5 SFX, BGM, 3D assets & 5s outro).")
+        except Exception as enh_err:
+            logger.warning(f"ClipEnhancer notice (keeping base clip): {enh_err}")
 
         # Extract high-CTR 1080x1920 Poster Frame / Thumbnail from the rendered short
         thumb_path = final_output_path.replace(".mp4", "_thumb.jpg")
