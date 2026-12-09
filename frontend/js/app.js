@@ -1995,6 +1995,93 @@ function pickSeoKeyword(kw) {
   if (inp) inp.value = kw;
 }
 
+function switchSeoOutputTab(tab) {
+  const empty = document.getElementById("seo-empty-state");
+  const auditBox = document.getElementById("seo-audit-result");
+  const blogBox = document.getElementById("seo-blog-result");
+  const socialBox = document.getElementById("seo-social-result");
+  if (empty) empty.classList.add("hidden");
+
+  auditBox?.classList.add("hidden");
+  blogBox?.classList.add("hidden");
+  socialBox?.classList.add("hidden");
+
+  const bAudit = document.getElementById("seo-tab-btn-audit");
+  const bBlog = document.getElementById("seo-tab-btn-blog");
+  const bSocial = document.getElementById("seo-tab-btn-social");
+  const inactiveCls = "px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition";
+  if (bAudit) bAudit.className = inactiveCls;
+  if (bBlog) bBlog.className = inactiveCls;
+  if (bSocial) bSocial.className = inactiveCls;
+
+  if (tab === "blog") {
+    blogBox?.classList.remove("hidden");
+    if (bBlog) bBlog.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white transition";
+  } else if (tab === "social") {
+    socialBox?.classList.remove("hidden");
+    if (bSocial) bSocial.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white transition";
+  } else {
+    auditBox?.classList.remove("hidden");
+    if (bAudit) bAudit.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 text-white transition";
+  }
+}
+
+function renderMarkdownToHtml(md) {
+  if (!md) return "";
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inlineFmt = (s) => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong class='font-semibold text-slate-900 dark:text-white'>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "<a href='$2' target='_blank' class='text-indigo-600 dark:text-indigo-400 underline'>$1</a>");
+
+  const lines = md.split(/\r?\n/);
+  let html = "";
+  let inList = false;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      if (inList) { html += "</ul>"; inList = false; }
+      continue;
+    }
+    if (line.startsWith("### ")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<h3 class="text-base font-bold text-indigo-600 dark:text-indigo-400 pt-3">${inlineFmt(line.slice(4))}</h3>`;
+    } else if (line.startsWith("## ")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<h2 class="text-lg font-bold text-slate-900 dark:text-white pt-4 border-b border-slate-200 dark:border-zinc-800 pb-1">${inlineFmt(line.slice(3))}</h2>`;
+    } else if (line.startsWith("# ")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<h1 class="text-xl font-extrabold text-slate-900 dark:text-white pb-2">${inlineFmt(line.slice(2))}</h1>`;
+    } else if (/^[-*•]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
+      if (!inList) { html += `<ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-700 dark:text-zinc-300">`; inList = true; }
+      const itemTxt = line.replace(/^([-*•]|\d+\.)\s+/, "");
+      html += `<li>${inlineFmt(itemTxt)}</li>`;
+    } else {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<p class="text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">${inlineFmt(line)}</p>`;
+    }
+  }
+  if (inList) html += "</ul>";
+  return html;
+}
+
+function toggleBlogRawView() {
+  const fmt = document.getElementById("seo-blog-formatted");
+  const raw = document.getElementById("seo-blog-raw");
+  const btn = document.getElementById("btn-toggle-blog-raw");
+  if (!fmt || !raw) return;
+  const showingRaw = !raw.classList.contains("hidden");
+  if (showingRaw) {
+    raw.classList.add("hidden");
+    fmt.classList.remove("hidden");
+    if (btn) btn.innerText = "📝 Raw Markdown";
+  } else {
+    fmt.classList.add("hidden");
+    raw.classList.remove("hidden");
+    if (btn) btn.innerText = "👁️ Formatted View";
+  }
+}
+
 async function runSeoSiteAudit() {
   const url = (document.getElementById("seo-site-url")?.value || "").trim();
   const niche = (document.getElementById("seo-site-niche")?.value || "").trim();
@@ -2189,6 +2276,7 @@ async function runSeoSiteAudit() {
         </div>
       `;
       box.classList.remove("hidden");
+      switchSeoOutputTab("audit");
     }
   } catch (e) {
     alert("SEO Audit error:\n" + formatFetchError(e));
@@ -2227,29 +2315,34 @@ async function generateSeoBlogAndFaq() {
     lastGeneratedSeoBlog = art;
     if (box) {
       box.innerHTML = `
-        <div class="studio-panel rounded-3xl p-6 space-y-4 text-xs">
+        <div class="studio-panel rounded-3xl p-6 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${art.title || keyword}</h3>
-              <div class="text-slate-500 dark:text-zinc-400">Slug: /blog/${art.slug} · Words: <b>${art.word_count || 0}</b> · Saved to workspace/seo_output/</div>
+              <h3 class="text-lg font-bold text-slate-900 dark:text-white">${art.title || keyword}</h3>
+              <p class="text-xs text-slate-500 dark:text-zinc-400">Slug: /blog/${art.slug} · Words: <b>${art.word_count || 0}</b> · Saved to workspace/seo_output/</p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-2 text-xs">
+              <button type="button" id="btn-toggle-blog-raw" onclick="toggleBlogRawView()"
+                class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 font-semibold text-slate-800 dark:text-zinc-100">📝 Raw Markdown</button>
               <button type="button" onclick="navigator.clipboard.writeText(lastGeneratedSeoBlog.article_markdown); alert('Markdown copied!')"
-                class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 font-bold text-slate-800 dark:text-zinc-100">📋 Copy Markdown</button>
+                class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 font-semibold text-slate-800 dark:text-zinc-100">📋 Copy</button>
               <button type="button" onclick="navigator.clipboard.writeText(lastGeneratedSeoBlog.faq_script_tag); alert('FAQ JSON-LD copied!')"
-                class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold">🧩 Copy FAQ Schema</button>
+                class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-semibold">🧩 FAQ Schema</button>
               <button type="button" onclick="publishCurrentSeoBlog()"
-                class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold">🚀 Publish &amp; Ping IndexNow</button>
+                class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-semibold">🚀 Publish &amp; IndexNow</button>
             </div>
           </div>
-          <div class="p-3 rounded-xl studio-subcard">
-            <b>Meta Title:</b> ${art.meta_title || ""}<br>
-            <b>Meta Desc:</b> ${art.meta_description || ""}
+          <div class="p-3.5 rounded-2xl studio-subcard text-xs space-y-1">
+            <p><b>Meta Title:</b> ${art.meta_title || ""}</p>
+            <p><b>Meta Desc:</b> ${art.meta_description || ""}</p>
           </div>
-          <textarea readonly rows="10" class="w-full p-3 rounded-2xl bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 font-mono text-[11px] text-slate-800 dark:text-zinc-200">${(art.article_markdown || "").replace(/</g, "&lt;")}</textarea>
+          <div id="seo-blog-formatted" class="p-5 rounded-2xl bg-slate-50/70 dark:bg-[#09090B]/70 border border-slate-200 dark:border-zinc-800 max-h-[540px] overflow-y-auto space-y-3">
+            ${renderMarkdownToHtml(art.article_markdown || "")}
+          </div>
+          <textarea id="seo-blog-raw" readonly rows="14" class="hidden w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 font-mono text-xs text-slate-800 dark:text-zinc-200">${(art.article_markdown || "").replace(/</g, "&lt;")}</textarea>
         </div>
       `;
-      box.classList.remove("hidden");
+      switchSeoOutputTab("blog");
     }
   } catch (e) {
     alert("Blog error:\n" + formatFetchError(e));
@@ -2348,6 +2441,7 @@ async function runSeoSocialAndCommunity() {
         </div>
       `;
       box.classList.remove("hidden");
+      switchSeoOutputTab("social");
     }
   } catch (e) {
     alert("Social/Community error:\n" + formatFetchError(e));
