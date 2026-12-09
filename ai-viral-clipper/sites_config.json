@@ -1,0 +1,14 @@
+{
+  "sites": [
+    {
+      "id": "spendjoy",
+      "name": "SpendJoy",
+      "url": "https://spendjoy.fun",
+      "niche": "Gaming, Interactive Fun & Mini-Games",
+      "target_audience": "Casual gamers, Gen-Z & puzzle lovers",
+      "tone": "Fun, energetic, helpful",
+      "publish_method": "local",
+      "webhook_url": ""
+    }
+  ]
+}

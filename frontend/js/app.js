@@ -1171,6 +1171,9 @@ async function loadSettings() {
     if (data.pexels_key && document.getElementById("settings-pexels-key")) {
       document.getElementById("settings-pexels-key").value = data.pexels_key;
     }
+    if (data.serper_key && document.getElementById("settings-serper-key")) {
+      document.getElementById("settings-serper-key").value = data.serper_key;
+    }
     if (data.fb_page_id) document.getElementById("fb-page-id").value = data.fb_page_id;
     if (data.fb_access_token) document.getElementById("fb-access-token").value = data.fb_access_token;
   } catch (e) {
@@ -1190,6 +1193,7 @@ async function saveAllSettings() {
   const primaryKey = document.getElementById("settings-gemini-key").value.trim();
   const backupKey = document.getElementById("settings-gemini-key-backup").value.trim();
   const pexelsKey = (document.getElementById("settings-pexels-key")?.value || "").trim();
+  const serperKey = (document.getElementById("settings-serper-key")?.value || "").trim();
   const voice = document.getElementById("settings-tts-voice").value;
 
   try {
@@ -1200,6 +1204,7 @@ async function saveAllSettings() {
         gemini_key: primaryKey,
         gemini_key_backup: backupKey,
         pexels_key: pexelsKey,
+        serper_key: serperKey,
         tts_voice: voice
       })
     });
@@ -1266,6 +1271,7 @@ function switchStudioTab(tab) {
   const workspaceGrid = document.getElementById("studio-workspace-grid");
   const gallerySection = document.getElementById("gallery-section");
   const healthSection = document.getElementById("health-checker-section");
+  const seoSection = document.getElementById("seo-growth-section");
   const titleEl = document.getElementById("studio-section-title");
   const subtitleEl = document.getElementById("studio-section-subtitle");
 
@@ -1273,6 +1279,7 @@ function switchStudioTab(tab) {
   const navEditor = document.getElementById("nav-btn-editor");
   const navHealth = document.getElementById("nav-btn-health");
   const navAigen = document.getElementById("nav-btn-aigen");
+  const navSeo = document.getElementById("nav-btn-seo");
 
   const inactiveNav = "w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center space-x-2.5";
   const inactiveNavEditor = "w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center justify-between";
@@ -1281,15 +1288,28 @@ function switchStudioTab(tab) {
   if (navEditor) navEditor.className = inactiveNavEditor;
   if (navHealth) navHealth.className = inactiveNav;
   if (navAigen) navAigen.className = inactiveNavEditor;
+  if (navSeo) navSeo.className = inactiveNavEditor;
 
   if (tab === "health") {
     workspaceGrid?.classList.add("hidden");
     gallerySection?.classList.add("hidden");
+    seoSection?.classList.add("hidden");
     healthSection?.classList.remove("hidden");
     if (navHealth) navHealth.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition flex items-center space-x-2.5";
     return;
   }
 
+  if (tab === "seo") {
+    workspaceGrid?.classList.add("hidden");
+    gallerySection?.classList.add("hidden");
+    healthSection?.classList.add("hidden");
+    seoSection?.classList.remove("hidden");
+    if (navSeo) navSeo.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-cyan-600 text-white shadow-sm transition flex items-center justify-between";
+    if (typeof loadSeoSites === "function") loadSeoSites();
+    return;
+  }
+
+  seoSection?.classList.add("hidden");
   healthSection?.classList.add("hidden");
   workspaceGrid?.classList.remove("hidden");
   gallerySection?.classList.remove("hidden");
@@ -1882,5 +1902,332 @@ async function pollAiGenStatus() {
     }
   } catch (e) {
     console.warn("AI Gen status poll error:", e);
+  }
+}
+
+// ==========================================
+// AI GROWTH & SEO SYSTEMS
+// ==========================================
+let cachedSeoSites = [];
+let lastSeoAuditData = null;
+let lastGeneratedSeoBlog = null;
+let lastSeoShortScript = null;
+
+async function loadSeoSites() {
+  try {
+    const res = await fetch(API_BASE + "/api/seo/sites");
+    const data = await res.json();
+    cachedSeoSites = data.sites || [];
+    const sel = document.getElementById("seo-site-select");
+    if (sel) {
+      sel.innerHTML = cachedSeoSites.map(s => `<option value="${s.id}">${s.name || s.url}</option>`).join("")
+        + `<option value="__new__">+ New Custom Website</option>`;
+      if (cachedSeoSites.length > 0) {
+        sel.value = cachedSeoSites[0].id;
+        onSeoSiteSelected();
+      }
+    }
+  } catch (e) {
+    console.warn("SEO sites load notice:", e);
+  }
+}
+
+function onSeoSiteSelected() {
+  const id = document.getElementById("seo-site-select")?.value;
+  const site = cachedSeoSites.find(s => s.id === id);
+  if (site) {
+    document.getElementById("seo-site-url").value = site.url || "";
+    document.getElementById("seo-site-niche").value = site.niche || "";
+  } else if (id === "__new__") {
+    document.getElementById("seo-site-url").value = "";
+    document.getElementById("seo-site-niche").value = "";
+  }
+}
+
+async function saveCurrentSeoSite() {
+  const url = (document.getElementById("seo-site-url")?.value || "").trim();
+  const niche = (document.getElementById("seo-site-niche")?.value || "").trim();
+  if (!url) {
+    alert("Kripya Website URL daalein!");
+    return;
+  }
+  let hostname = url;
+  try { hostname = new URL(url.startsWith("http") ? url : "https://" + url).hostname; } catch (e) {}
+  const res = await fetch(API_BASE + "/api/seo/sites", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: hostname, url, niche })
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    alert("✅ Website saved to sites_config.json!");
+    await loadSeoSites();
+  }
+}
+
+function pickSeoKeyword(kw) {
+  const inp = document.getElementById("seo-target-keyword");
+  if (inp) inp.value = kw;
+}
+
+async function runSeoSiteAudit() {
+  const url = (document.getElementById("seo-site-url")?.value || "").trim();
+  const niche = (document.getElementById("seo-site-niche")?.value || "").trim();
+  if (!url) { alert("Website URL daalein!"); return; }
+
+  const btn = document.getElementById("btn-seo-audit");
+  const box = document.getElementById("seo-audit-result");
+  if (btn) { btn.disabled = true; btn.innerText = "Crawling & Auditing..."; }
+
+  try {
+    const res = await fetch(API_BASE + "/api/seo/audit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, niche })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert("SEO Audit error: " + (data.detail || "Failed"));
+      return;
+    }
+    lastSeoAuditData = data;
+    const a = data.analysis || {};
+    const c = data.crawl || {};
+    const kws = a.long_tail_keywords || [];
+    if (kws.length > 0 && !document.getElementById("seo-target-keyword").value.trim()) {
+      document.getElementById("seo-target-keyword").value = kws[0].keyword || "";
+    }
+
+    if (box) {
+      box.innerHTML = `
+        <div class="studio-panel rounded-3xl p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">${a.detected_niche || niche}</span>
+              <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">${c.domain || url} — Live SEO Audit</h3>
+              <p class="text-xs text-slate-600 dark:text-zinc-400 mt-1">${a.site_summary || ""}</p>
+            </div>
+            <div class="px-5 py-3 rounded-2xl bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-200 dark:border-cyan-500/30 text-center">
+              <div class="text-2xl font-black text-cyan-700 dark:text-cyan-300">${a.seo_score || 70}/100</div>
+              <div class="text-[10px] font-bold text-slate-500 dark:text-zinc-400">Pages: ${c.pages_crawled || 0} · Robots: ${c.has_robots_txt ? "✅" : "❌"} · Sitemap: ${c.has_sitemap_xml ? "✅" : "❌"}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div class="p-4 rounded-2xl studio-subcard space-y-2">
+              <div class="font-extrabold text-rose-600 dark:text-rose-400">⚠️ Critical Technical Fixes</div>
+              ${(a.critical_issues || []).map(it => `
+                <div class="p-2.5 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800">
+                  <div class="font-bold text-slate-900 dark:text-white">[${it.impact}] ${it.issue}</div>
+                  <div class="text-slate-600 dark:text-zinc-400 mt-0.5">Fix: ${it.fix}</div>
+                </div>
+              `).join("")}
+            </div>
+            <div class="p-4 rounded-2xl studio-subcard space-y-2">
+              <div class="font-extrabold text-emerald-600 dark:text-emerald-400">🎯 Low-Competition Keywords (Click to Target)</div>
+              <div class="flex flex-wrap gap-2">
+                ${kws.map(k => `
+                  <button type="button" onclick="pickSeoKeyword('${(k.keyword || "").replace(/'/g, "\\'")}')"
+                    class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 hover:border-cyan-500 text-left transition">
+                    <div class="font-bold text-slate-900 dark:text-white">${k.keyword}</div>
+                    <div class="text-[10px] text-slate-500 dark:text-zinc-400">${k.difficulty} · ${k.intent}</div>
+                  </button>
+                `).join("")}
+              </div>
+              <div class="pt-2 font-bold text-slate-700 dark:text-zinc-300">❓ People Also Ask:</div>
+              <ul class="list-disc pl-4 space-y-1 text-slate-600 dark:text-zinc-400">
+                ${(a.people_also_ask || []).map(q => `<li>${q}</li>`).join("")}
+              </ul>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl studio-subcard text-xs space-y-1.5">
+            <div class="font-extrabold text-indigo-600 dark:text-indigo-400">📅 7-Day Growth Roadmap</div>
+            ${(a.growth_roadmap_7_days || []).map(d => `<div class="text-slate-700 dark:text-zinc-300">• ${d}</div>`).join("")}
+          </div>
+        </div>
+      `;
+      box.classList.remove("hidden");
+    }
+  } catch (e) {
+    alert("SEO Audit error: " + e);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="search-check" class="w-4 h-4"></i><span>1. Run Live SEO Audit</span>`;
+      lucide.createIcons();
+    }
+  }
+}
+
+async function generateSeoBlogAndFaq() {
+  const url = (document.getElementById("seo-site-url")?.value || "").trim();
+  const niche = (document.getElementById("seo-site-niche")?.value || "").trim();
+  const keyword = (document.getElementById("seo-target-keyword")?.value || "").trim() || niche;
+  if (!url || !keyword) { alert("Website URL aur Keyword chahiye!"); return; }
+
+  const btn = document.getElementById("btn-seo-blog");
+  const box = document.getElementById("seo-blog-result");
+  if (btn) { btn.disabled = true; btn.innerText = "Writing 1500+ Words..."; }
+
+  try {
+    const internalLinks = lastSeoAuditData?.crawl?.internal_links || [url];
+    const res = await fetch(API_BASE + "/api/seo/generate-blog", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, niche, keyword, internal_links: internalLinks })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert("Blog generation error: " + (data.detail || "Failed"));
+      return;
+    }
+    const art = data.article || {};
+    lastGeneratedSeoBlog = art;
+    if (box) {
+      box.innerHTML = `
+        <div class="studio-panel rounded-3xl p-6 space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${art.title || keyword}</h3>
+              <div class="text-slate-500 dark:text-zinc-400">Slug: /blog/${art.slug} · Words: <b>${art.word_count || 0}</b> · Saved to workspace/seo_output/</div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="navigator.clipboard.writeText(lastGeneratedSeoBlog.article_markdown); alert('Markdown copied!')"
+                class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 font-bold text-slate-800 dark:text-zinc-100">📋 Copy Markdown</button>
+              <button type="button" onclick="navigator.clipboard.writeText(lastGeneratedSeoBlog.faq_script_tag); alert('FAQ JSON-LD copied!')"
+                class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold">🧩 Copy FAQ Schema</button>
+              <button type="button" onclick="publishCurrentSeoBlog()"
+                class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold">🚀 Publish &amp; Ping IndexNow</button>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl studio-subcard">
+            <b>Meta Title:</b> ${art.meta_title || ""}<br>
+            <b>Meta Desc:</b> ${art.meta_description || ""}
+          </div>
+          <textarea readonly rows="10" class="w-full p-3 rounded-2xl bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 font-mono text-[11px] text-slate-800 dark:text-zinc-200">${(art.article_markdown || "").replace(/</g, "&lt;")}</textarea>
+        </div>
+      `;
+      box.classList.remove("hidden");
+    }
+  } catch (e) {
+    alert("Blog error: " + e);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="file-text" class="w-4 h-4"></i><span>2. Generate 1500+ Word Blog &amp; FAQ</span>`;
+      lucide.createIcons();
+    }
+  }
+}
+
+async function publishCurrentSeoBlog() {
+  if (!lastGeneratedSeoBlog) return;
+  const url = (document.getElementById("seo-site-url")?.value || "").trim();
+  const res = await fetch(API_BASE + "/api/seo/publish", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ article: lastGeneratedSeoBlog, url, method: "local" })
+  });
+  const data = await res.json();
+  if (res.ok && data.success) {
+    alert(`✅ Published (${data.method})!\nURL: ${data.published_url}\n${data.indexnow_notice || "IndexNow pinged!"}`);
+  } else {
+    alert("Publish error: " + (data.detail || "Failed"));
+  }
+}
+
+async function runSeoSocialAndCommunity() {
+  const url = (document.getElementById("seo-site-url")?.value || "").trim();
+  const niche = (document.getElementById("seo-site-niche")?.value || "").trim();
+  const keyword = (document.getElementById("seo-target-keyword")?.value || "").trim() || niche;
+  if (!url) { alert("Website URL daalein!"); return; }
+
+  const btn = document.getElementById("btn-seo-social");
+  const box = document.getElementById("seo-social-result");
+  if (btn) { btn.disabled = true; btn.innerText = "Scouting & Drafting..."; }
+
+  try {
+    const res = await fetch(API_BASE + "/api/seo/social-kit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url,
+        niche,
+        title: lastGeneratedSeoBlog?.title || keyword,
+        summary: lastGeneratedSeoBlog?.meta_description || lastSeoAuditData?.analysis?.site_summary || "",
+        query: keyword
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert("Social Kit error: " + (data.detail || "Failed"));
+      return;
+    }
+    const sk = data.social_kit || {};
+    const threads = data.reddit_threads || [];
+    lastSeoShortScript = sk.short_video_script || null;
+
+    if (box) {
+      box.innerHTML = `
+        <div class="studio-panel rounded-3xl p-6 space-y-5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">📣 Omnichannel Social Kit &amp; Live Reddit Community Scout</h3>
+            ${lastSeoShortScript ? `
+              <button type="button" onclick="sendSeoScriptToAiVideoStudio()"
+                class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold shadow-sm">
+                🎬 Send Script to AI Video Studio →
+              </button>
+            ` : ""}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl studio-subcard space-y-2">
+              <div class="font-extrabold text-slate-900 dark:text-white">𝕏 Twitter Thread</div>
+              ${(sk.x_thread || []).map(t => `<div class="p-2 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800">${t}</div>`).join("")}
+            </div>
+            <div class="p-4 rounded-2xl studio-subcard space-y-2">
+              <div class="font-extrabold text-indigo-600 dark:text-indigo-400">💼 LinkedIn Post</div>
+              <textarea readonly rows="8" class="w-full p-2.5 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800 text-slate-800 dark:text-zinc-200">${sk.linkedin_post || ""}</textarea>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl studio-subcard space-y-3">
+            <div class="font-extrabold text-orange-600 dark:text-orange-400">💬 Live Reddit Community Threads &amp; Helpful Reply Drafts (${threads.length} found)</div>
+            ${threads.length === 0 ? `<div class="text-slate-500">No recent Reddit threads found for this exact keyword. Try a broader niche term!</div>` : threads.map((th, i) => `
+              <div class="p-3 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <a href="${th.url}" target="_blank" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">${th.subreddit}: ${th.title}</a>
+                  <span class="text-[10px] text-slate-500">⬆ ${th.score} · 💬 ${th.num_comments}</span>
+                </div>
+                <div class="text-slate-700 dark:text-zinc-300">${th.draft_reply || ""}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+      box.classList.remove("hidden");
+    }
+  } catch (e) {
+    alert("Social/Community error: " + e);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="share-2" class="w-4 h-4"></i><span>3. Social Kit &amp; Reddit Scout</span>`;
+      lucide.createIcons();
+    }
+  }
+}
+
+function sendSeoScriptToAiVideoStudio() {
+  if (!lastSeoShortScript) return;
+  switchStudioTab("aigen");
+  setAiGenMode("story");
+  const area = document.getElementById("aigen-script-json");
+  const topicInput = document.getElementById("aigen-topic-input");
+  if (topicInput) topicInput.value = lastSeoShortScript.title || "";
+  if (area) {
+    area.value = JSON.stringify(lastSeoShortScript, null, 2);
+    area.classList.remove("hidden");
   }
 }

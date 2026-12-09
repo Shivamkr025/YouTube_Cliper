@@ -31,6 +31,7 @@ from src.channel_manager import ChannelManager
 from src.local_editor import LocalVideoEditor
 from src.channel_analyzer import ChannelHealthAnalyzer
 from src.ai_video_gen import AIVideoGenerator
+from src.seo_growth import SitesManager, SiteAuditor, ContentEngine, MultiCMSPublisher, DistributionAgent
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -324,6 +325,7 @@ async def get_settings(request):
         "gemini_key": os.getenv("GEMINI_API_KEY", "")[:10] + "..." if os.getenv("GEMINI_API_KEY") else "",
         "gemini_key_backup": os.getenv("GEMINI_API_KEY_BACKUP", "")[:10] + "..." if os.getenv("GEMINI_API_KEY_BACKUP") else "",
         "pexels_key": os.getenv("PEXELS_API_KEY", "")[:10] + "..." if os.getenv("PEXELS_API_KEY") else "",
+        "serper_key": os.getenv("SERPER_API_KEY", "")[:10] + "..." if os.getenv("SERPER_API_KEY") else "",
         "tts_voice": "en-US-ChristopherNeural",
         "fb_page_id": os.getenv("FB_PAGE_ID", ""),
         "fb_access_token": os.getenv("FB_PAGE_ACCESS_TOKEN", "")[:10] + "..." if os.getenv("FB_PAGE_ACCESS_TOKEN") else ""
@@ -347,6 +349,10 @@ async def save_settings(request):
     if pexels_key and not pexels_key.endswith("..."):
         set_key(env_file, "PEXELS_API_KEY", pexels_key)
         os.environ["PEXELS_API_KEY"] = pexels_key
+    serper_key = req_data.get("serper_key")
+    if serper_key and not serper_key.endswith("..."):
+        set_key(env_file, "SERPER_API_KEY", serper_key)
+        os.environ["SERPER_API_KEY"] = serper_key
     if fb_page_id:
         set_key(env_file, "FB_PAGE_ID", fb_page_id)
         os.environ["FB_PAGE_ID"] = fb_page_id
@@ -1062,6 +1068,102 @@ async def ai_gen_render(request):
     return JSONResponse({"success": True, "message": "AI Short rendering started."})
 
 
+SEO_OUTPUT_DIR = os.path.join(BASE_DIR, "workspace", "seo_output")
+os.makedirs(SEO_OUTPUT_DIR, exist_ok=True)
+sites_manager = SitesManager(os.path.join(BASE_DIR, "sites_config.json"))
+
+
+async def seo_list_sites(request):
+    return JSONResponse({"success": True, "sites": sites_manager.list_sites()})
+
+
+async def seo_save_site(request):
+    req_data = await request.json()
+    if not (req_data.get("url") or "").strip():
+        return JSONResponse({"detail": "Website URL is required"}, status_code=400)
+    saved = sites_manager.save_site(req_data)
+    return JSONResponse({"success": True, "site": saved, "sites": sites_manager.list_sites()})
+
+
+async def seo_delete_site(request):
+    site_id = request.path_params.get("site_id", "")
+    ok = sites_manager.delete_site(site_id)
+    return JSONResponse({"success": ok, "sites": sites_manager.list_sites()})
+
+
+async def seo_run_audit(request):
+    try:
+        req_data = await request.json()
+        url = (req_data.get("url") or "").strip()
+        niche = (req_data.get("niche") or "").strip()
+        if not url:
+            return JSONResponse({"detail": "Website URL is required"}, status_code=400)
+        auditor = SiteAuditor()
+        res = await asyncio.to_thread(auditor.run_full_audit, url, niche)
+        return JSONResponse({"success": True, **res})
+    except Exception as e:
+        logger.error(f"SEO audit error: {e}", exc_info=True)
+        return JSONResponse({"detail": str(e)}, status_code=500)
+
+
+async def seo_generate_blog(request):
+    try:
+        req_data = await request.json()
+        url = (req_data.get("url") or "").strip()
+        niche = (req_data.get("niche") or "").strip()
+        keyword = (req_data.get("keyword") or "").strip()
+        tone = (req_data.get("tone") or "Helpful, engaging, authoritative").strip()
+        internal_links = req_data.get("internal_links") or [url]
+        if not url or not keyword:
+            return JSONResponse({"detail": "Website URL and target keyword are required"}, status_code=400)
+        engine = ContentEngine(SEO_OUTPUT_DIR)
+        article = await asyncio.to_thread(
+            engine.generate_blog_and_faq, url, niche, keyword, tone, internal_links
+        )
+        return JSONResponse({"success": True, "article": article})
+    except Exception as e:
+        logger.error(f"SEO blog generation error: {e}", exc_info=True)
+        return JSONResponse({"detail": str(e)}, status_code=500)
+
+
+async def seo_publish_article(request):
+    try:
+        req_data = await request.json()
+        article = req_data.get("article")
+        url = (req_data.get("url") or "").strip()
+        method = req_data.get("method", "local")
+        webhook_url = req_data.get("webhook_url", "")
+        if not article or not url:
+            return JSONResponse({"detail": "Article data and website URL are required"}, status_code=400)
+        pub = MultiCMSPublisher()
+        res = await asyncio.to_thread(pub.publish, article, url, method, webhook_url)
+        return JSONResponse({"success": True, **res})
+    except Exception as e:
+        logger.error(f"SEO publish error: {e}", exc_info=True)
+        return JSONResponse({"detail": str(e)}, status_code=500)
+
+
+async def seo_social_and_community(request):
+    try:
+        req_data = await request.json()
+        url = (req_data.get("url") or "").strip()
+        niche = (req_data.get("niche") or "").strip()
+        title = (req_data.get("title") or niche or url).strip()
+        summary = (req_data.get("summary") or "").strip()
+        query = (req_data.get("query") or niche or title).strip()
+        agent = DistributionAgent()
+        social_kit = await asyncio.to_thread(agent.generate_social_kit, url, niche, title, summary)
+        reddit_threads = await asyncio.to_thread(agent.scout_reddit_threads, url, niche, query)
+        return JSONResponse({
+            "success": True,
+            "social_kit": social_kit,
+            "reddit_threads": reddit_threads,
+        })
+    except Exception as e:
+        logger.error(f"SEO social/community error: {e}", exc_info=True)
+        return JSONResponse({"detail": str(e)}, status_code=500)
+
+
 routes = [
     Route("/", endpoint=serve_index, methods=["GET"]),
     Route("/api/status", endpoint=get_status, methods=["GET"]),
@@ -1094,6 +1196,13 @@ routes = [
     Route("/api/ai-gen/script", endpoint=ai_gen_script, methods=["POST"]),
     Route("/api/ai-gen/render", endpoint=ai_gen_render, methods=["POST"]),
     Route("/api/ai-gen/status", endpoint=ai_gen_status, methods=["GET"]),
+    Route("/api/seo/sites", endpoint=seo_list_sites, methods=["GET"]),
+    Route("/api/seo/sites", endpoint=seo_save_site, methods=["POST"]),
+    Route("/api/seo/sites/{site_id}", endpoint=seo_delete_site, methods=["DELETE"]),
+    Route("/api/seo/audit", endpoint=seo_run_audit, methods=["POST"]),
+    Route("/api/seo/generate-blog", endpoint=seo_generate_blog, methods=["POST"]),
+    Route("/api/seo/publish", endpoint=seo_publish_article, methods=["POST"]),
+    Route("/api/seo/social-kit", endpoint=seo_social_and_community, methods=["POST"]),
     Mount("/media/shorts", app=StaticFiles(directory=FINAL_SHORTS_DIR), name="media_shorts"),
 ]
 
