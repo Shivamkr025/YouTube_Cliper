@@ -1,5 +1,29 @@
-// ViralClip AI - Master Frontend Controller & API Bridge
+// NexusForge AI - Master Frontend Controller & API Bridge
 const RENDER_BACKEND_URL = "https://youtube-cliper.onrender.com";
+
+function formatFetchError(e) {
+  const msg = String(e && e.message ? e.message : e);
+  if (msg.includes("Failed to fetch") || msg.includes("NetworkError")) {
+    return `Backend server (${API_BASE || "http://127.0.0.1:8000"}) chal nahi raha hai!\n\nTerminal mein run karein:\n.\\venv\\Scripts\\python.exe main.py server\n(ya start_server.bat double-click karein)`;
+  }
+  return msg;
+}
+
+async function checkBackendServerHealth() {
+  const dot = document.getElementById("dot-server");
+  const txt = document.getElementById("text-server");
+  try {
+    const res = await fetch(API_BASE + "/api/health");
+    if (res.ok) {
+      if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-500";
+      if (txt) txt.innerText = "API Online";
+      return true;
+    }
+  } catch (e) {}
+  if (dot) dot.className = "w-2 h-2 rounded-full bg-rose-500 animate-pulse";
+  if (txt) txt.innerText = "Server Offline (Start :8000)";
+  return false;
+}
 
 // Smart Auto-Detect:
 // 1. If user set a custom URL in Settings, use it.
@@ -19,6 +43,7 @@ let currentPollingInterval = null;
 
 document.addEventListener("DOMContentLoaded", () => {
   lucide.createIcons();
+  checkBackendServerHealth();
   loadRenderedClips();
   checkYouTubeStatus();
   checkFacebookStatus();
@@ -2050,7 +2075,7 @@ async function runSeoSiteAudit() {
       box.classList.remove("hidden");
     }
   } catch (e) {
-    alert("SEO Audit error: " + e);
+    alert("SEO Audit error:\n" + formatFetchError(e));
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -2111,7 +2136,7 @@ async function generateSeoBlogAndFaq() {
       box.classList.remove("hidden");
     }
   } catch (e) {
-    alert("Blog error: " + e);
+    alert("Blog error:\n" + formatFetchError(e));
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -2209,7 +2234,7 @@ async function runSeoSocialAndCommunity() {
       box.classList.remove("hidden");
     }
   } catch (e) {
-    alert("Social/Community error: " + e);
+    alert("Social/Community error:\n" + formatFetchError(e));
   } finally {
     if (btn) {
       btn.disabled = false;
