@@ -2051,12 +2051,12 @@ async function runSeoSiteAudit() {
         <div class="studio-panel rounded-3xl p-6 space-y-6">
           <!-- Top Hero Score Gauge + Summary -->
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-5 border-b border-slate-200 dark:border-zinc-800">
-            <div class="space-y-1.5 flex-1">
-              <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-200 dark:border-cyan-500/30 text-[11px] font-bold text-cyan-700 dark:text-cyan-300">
+            <div class="space-y-2 flex-1">
+              <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-200 dark:border-cyan-500/30 text-[11px] font-semibold text-cyan-700 dark:text-cyan-300">
                 <span>🌐 ${a.detected_niche || niche}</span>
               </div>
-              <h3 class="text-xl font-black text-slate-900 dark:text-white">${c.domain || url} — Visual SEO Health</h3>
-              <p class="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">${a.site_summary || ""}</p>
+              <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">${c.domain || url} — Visual SEO Health</h2>
+              <p class="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed">${a.site_summary || ""}</p>
             </div>
 
             <!-- SVG Circular Score Gauge -->
@@ -2101,20 +2101,20 @@ async function runSeoSiteAudit() {
           </div>
 
           <!-- Green Happy Card (Good Things) + Red Alert Cards (Improvements) -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <!-- Green Happy Wins -->
             <div class="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
               <div class="flex items-center justify-between">
-                <div class="font-extrabold text-emerald-700 dark:text-emerald-300 text-sm flex items-center space-x-2">
+                <h3 class="font-bold text-emerald-700 dark:text-emerald-300 text-base flex items-center space-x-2">
                   <span>😊 What's Working Great!</span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold">${goodItems.length} Passed</span>
+                </h3>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[11px] font-semibold">${goodItems.length} Passed</span>
               </div>
-              <div class="space-y-2">
+              <div class="space-y-2.5">
                 ${goodItems.map(g => `
-                  <div class="p-2.5 rounded-xl bg-white/80 dark:bg-[#09090B]/80 border border-emerald-500/20 flex items-start space-x-2.5">
-                    <span class="text-emerald-500 font-black">✅</span>
-                    <span class="text-slate-800 dark:text-zinc-200 font-medium">${g}</span>
+                  <div class="p-3 rounded-xl bg-white/80 dark:bg-[#09090B]/80 border border-emerald-500/20 flex items-start space-x-2.5">
+                    <span class="text-emerald-500 font-bold">✅</span>
+                    <p class="text-[13px] text-slate-800 dark:text-zinc-200 font-medium">${g}</p>
                   </div>
                 `).join("")}
               </div>
@@ -2123,19 +2123,19 @@ async function runSeoSiteAudit() {
             <!-- Red Alert Fixes -->
             <div class="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-3">
               <div class="flex items-center justify-between">
-                <div class="font-extrabold text-rose-700 dark:text-rose-300 text-sm flex items-center space-x-2">
+                <h3 class="font-bold text-rose-700 dark:text-rose-300 text-base flex items-center space-x-2">
                   <span>🚨 Red Alerts — Needs Improvement</span>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">${(a.critical_issues || []).length} Alerts</span>
+                </h3>
+                <span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-semibold">${(a.critical_issues || []).length} Alerts</span>
               </div>
-              <div class="space-y-2.5">
+              <div class="space-y-3">
                 ${(a.critical_issues || []).map(it => `
-                  <div class="p-3 rounded-xl bg-white/85 dark:bg-[#09090B]/85 border-l-4 border-rose-500 space-y-1">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-bold text-slate-900 dark:text-white">${it.issue}</span>
-                      <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[10px] font-extrabold shrink-0">${it.impact || "High"}</span>
+                  <div class="p-3.5 rounded-xl bg-white/85 dark:bg-[#09090B]/85 border-l-4 border-rose-500 space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <h4 class="text-[13px] font-semibold text-slate-900 dark:text-white">${it.issue}</h4>
+                      <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[10px] font-bold shrink-0">${it.impact || "High"}</span>
                     </div>
-                    <div class="text-emerald-700 dark:text-emerald-300 font-medium">💡 Fix: ${it.fix}</div>
+                    <p class="text-[12.5px] text-emerald-700 dark:text-emerald-300"><b>💡 Fix:</b> ${it.fix}</p>
                   </div>
                 `).join("")}
               </div>
@@ -2143,18 +2143,18 @@ async function runSeoSiteAudit() {
           </div>
 
           <!-- Keywords + People Also Ask -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div class="p-5 rounded-2xl studio-subcard space-y-3">
-              <div class="font-extrabold text-cyan-600 dark:text-cyan-400 text-sm">🎯 Easy-to-Rank Keywords (Click to Write Blog)</div>
+              <h3 class="font-bold text-cyan-600 dark:text-cyan-400 text-base">🎯 Easy-to-Rank Keywords (Click to Write Blog)</h3>
               <div class="flex flex-wrap gap-2">
                 ${kws.map(k => {
                   const isLow = (k.difficulty || "").toLowerCase().includes("low");
                   return `
                   <button type="button" onclick="pickSeoKeyword('${(k.keyword || "").replace(/'/g, "\\'")}')"
-                    class="px-3.5 py-2 rounded-xl bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 hover:border-cyan-500 text-left transition shadow-xs">
-                    <div class="font-bold text-slate-900 dark:text-white">${k.keyword}</div>
-                    <div class="text-[10px] mt-0.5 flex items-center space-x-1.5">
-                      <span class="${isLow ? "text-emerald-500" : "text-amber-500"} font-bold">${isLow ? "🟢" : "🟡"} ${k.difficulty}</span>
+                    class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 hover:border-cyan-500 text-left transition shadow-xs">
+                    <div class="text-[13px] font-semibold text-slate-900 dark:text-white">${k.keyword}</div>
+                    <div class="text-[11px] mt-0.5 flex items-center space-x-1.5">
+                      <span class="${isLow ? "text-emerald-500" : "text-amber-500"} font-semibold">${isLow ? "🟢" : "🟡"} ${k.difficulty}</span>
                       <span class="text-slate-400">· ${k.intent}</span>
                     </div>
                   </button>`;
@@ -2162,26 +2162,26 @@ async function runSeoSiteAudit() {
               </div>
             </div>
 
-            <div class="p-5 rounded-2xl studio-subcard space-y-2.5">
-              <div class="font-extrabold text-indigo-600 dark:text-indigo-400 text-sm">❓ People Also Ask (Great for FAQ Schema)</div>
-              <div class="space-y-1.5">
+            <div class="p-5 rounded-2xl studio-subcard space-y-3">
+              <h3 class="font-bold text-indigo-600 dark:text-indigo-400 text-base">❓ People Also Ask (Great for FAQ Schema)</h3>
+              <div class="space-y-2">
                 ${(a.people_also_ask || []).map((q, qi) => `
-                  <div class="p-2 rounded-xl bg-white/80 dark:bg-[#09090B]/70 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 font-medium">
-                    <span class="text-indigo-500 font-bold mr-1">Q${qi + 1}.</span> ${q}
-                  </div>
+                  <p class="p-2.5 rounded-xl bg-white/80 dark:bg-[#09090B]/70 border border-slate-200 dark:border-zinc-800 text-[13px] text-slate-700 dark:text-zinc-200">
+                    <b class="text-indigo-500 mr-1">Q${qi + 1}.</b> ${q}
+                  </p>
                 `).join("")}
               </div>
             </div>
           </div>
 
           <!-- Visual 7-Day Growth Timeline -->
-          <div class="p-5 rounded-2xl studio-subcard text-xs space-y-3">
-            <div class="font-extrabold text-indigo-600 dark:text-indigo-400 text-sm">🚀 7-Day Step-by-Step Growth Roadmap</div>
+          <div class="p-5 rounded-2xl studio-subcard space-y-3">
+            <h3 class="font-bold text-indigo-600 dark:text-indigo-400 text-base">🚀 7-Day Step-by-Step Growth Roadmap</h3>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               ${(a.growth_roadmap_7_days || []).map((d, di) => `
-                <div class="p-3.5 rounded-xl bg-white dark:bg-[#09090B] border border-indigo-500/25 space-y-1">
-                  <div class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">Phase ${di + 1}</div>
-                  <div class="text-slate-800 dark:text-zinc-200 leading-relaxed pt-1">${d}</div>
+                <div class="p-4 rounded-xl bg-white dark:bg-[#09090B] border border-indigo-500/25 space-y-2">
+                  <div class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-semibold">Phase ${di + 1}</div>
+                  <p class="text-[13px] text-slate-800 dark:text-zinc-200 leading-relaxed">${d}</p>
                 </div>
               `).join("")}
             </div>
