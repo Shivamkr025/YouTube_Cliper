@@ -1,4 +1,4 @@
-// NexusForge AI - Master Frontend Controller & API Bridge
+// CraftFlow AI - Master Frontend Controller & API Bridge
 const RENDER_BACKEND_URL = "https://youtube-cliper.onrender.com";
 
 function formatFetchError(e) {
@@ -2024,51 +2024,167 @@ async function runSeoSiteAudit() {
     }
 
     if (box) {
+      const score = Math.max(0, Math.min(100, Number(a.seo_score || 70)));
+      const scoreColor = score >= 80 ? "#10b981" : (score >= 60 ? "#f59e0b" : "#f43f5e");
+      const scoreMood = score >= 80 ? "😊 Strong SEO Health!" : (score >= 60 ? "🙂 Good Base — Fix Red Alerts" : "😟 Needs Urgent SEO Boost");
+      const radius = 40;
+      const circumference = 2 * Math.PI * radius;
+      const dashOffset = circumference - (score / 100) * circumference;
+
+      const mainPage = (c.pages && c.pages[0]) || {};
+      const wordCount = mainPage.word_count || 0;
+      const wordPct = Math.min(100, Math.round((wordCount / 500) * 100));
+      const techChecks = [c.has_robots_txt, c.has_sitemap_xml, mainPage.has_canonical, Boolean(mainPage.title)].filter(Boolean).length;
+      const techPct = Math.round((techChecks / 4) * 100);
+      const kwPct = Math.min(100, kws.length * 20);
+
+      // Build Happy / Passed Checks list
+      const goodItems = [];
+      if (c.has_robots_txt) goodItems.push("robots.txt active — Search engines can crawl your site cleanly");
+      if (c.has_sitemap_xml) goodItems.push("sitemap.xml detected — Ready for fast Google/Bing indexing");
+      if (mainPage.title) goodItems.push(`Page Title found (${mainPage.title.slice(0, 45)}${mainPage.title.length > 45 ? "..." : ""})`);
+      if (mainPage.meta_description) goodItems.push("Meta Description is present on homepage");
+      if (mainPage.has_canonical) goodItems.push("Canonical tag configured cleanly");
+      if ((c.pages_crawled || 0) >= 1) goodItems.push(`Site is live & reachable (${c.pages_crawled} page(s) crawled)`);
+
       box.innerHTML = `
-        <div class="studio-panel rounded-3xl p-6 space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">${a.detected_niche || niche}</span>
-              <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">${c.domain || url} — Live SEO Audit</h3>
-              <p class="text-xs text-slate-600 dark:text-zinc-400 mt-1">${a.site_summary || ""}</p>
+        <div class="studio-panel rounded-3xl p-6 space-y-6">
+          <!-- Top Hero Score Gauge + Summary -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-5 border-b border-slate-200 dark:border-zinc-800">
+            <div class="space-y-1.5 flex-1">
+              <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-200 dark:border-cyan-500/30 text-[11px] font-bold text-cyan-700 dark:text-cyan-300">
+                <span>🌐 ${a.detected_niche || niche}</span>
+              </div>
+              <h3 class="text-xl font-black text-slate-900 dark:text-white">${c.domain || url} — Visual SEO Health</h3>
+              <p class="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">${a.site_summary || ""}</p>
             </div>
-            <div class="px-5 py-3 rounded-2xl bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-200 dark:border-cyan-500/30 text-center">
-              <div class="text-2xl font-black text-cyan-700 dark:text-cyan-300">${a.seo_score || 70}/100</div>
-              <div class="text-[10px] font-bold text-slate-500 dark:text-zinc-400">Pages: ${c.pages_crawled || 0} · Robots: ${c.has_robots_txt ? "✅" : "❌"} · Sitemap: ${c.has_sitemap_xml ? "✅" : "❌"}</div>
+
+            <!-- SVG Circular Score Gauge -->
+            <div class="flex items-center space-x-4 p-4 rounded-2xl studio-subcard shrink-0">
+              <div class="relative w-24 h-24 flex items-center justify-center">
+                <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+                  <circle cx="50" cy="50" r="${radius}" stroke="currentColor" stroke-width="9" fill="transparent" class="text-slate-200 dark:text-zinc-800" />
+                  <circle cx="50" cy="50" r="${radius}" stroke="${scoreColor}" stroke-width="9" fill="transparent"
+                    stroke-dasharray="${circumference}" stroke-dashoffset="${dashOffset}" stroke-linecap="round" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="text-xl font-black text-slate-900 dark:text-white">${score}</span>
+                  <span class="text-[9px] font-bold text-slate-400 uppercase">/ 100</span>
+                </div>
+              </div>
+              <div class="text-xs space-y-1">
+                <div class="font-extrabold text-slate-900 dark:text-white">${scoreMood}</div>
+                <div class="text-[11px] text-slate-500 dark:text-zinc-400">Pages Crawled: <b>${c.pages_crawled || 0}</b></div>
+                <div class="text-[11px] text-slate-500 dark:text-zinc-400">Tech Score: <b>${techPct}%</b></div>
+              </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div class="p-4 rounded-2xl studio-subcard space-y-2">
-              <div class="font-extrabold text-rose-600 dark:text-rose-400">⚠️ Critical Technical Fixes</div>
-              ${(a.critical_issues || []).map(it => `
-                <div class="p-2.5 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800">
-                  <div class="font-bold text-slate-900 dark:text-white">[${it.impact}] ${it.issue}</div>
-                  <div class="text-slate-600 dark:text-zinc-400 mt-0.5">Fix: ${it.fix}</div>
+          <!-- 4 Visual Graph Progress Bars -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="p-3.5 rounded-2xl studio-subcard space-y-2">
+              <div class="flex justify-between font-bold"><span class="text-slate-700 dark:text-zinc-200">Overall SEO</span><span style="color:${scoreColor}">${score}%</span></div>
+              <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-zinc-800 overflow-hidden"><div class="h-full rounded-full" style="width:${score}%;background:${scoreColor}"></div></div>
+            </div>
+            <div class="p-3.5 rounded-2xl studio-subcard space-y-2">
+              <div class="flex justify-between font-bold"><span class="text-slate-700 dark:text-zinc-200">Tech Foundation</span><span class="text-emerald-500">${techPct}%</span></div>
+              <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-zinc-800 overflow-hidden"><div class="h-full rounded-full bg-emerald-500" style="width:${techPct}%"></div></div>
+            </div>
+            <div class="p-3.5 rounded-2xl studio-subcard space-y-2">
+              <div class="flex justify-between font-bold"><span class="text-slate-700 dark:text-zinc-200">Page Copy (${wordCount}w)</span><span class="${wordPct >= 60 ? "text-emerald-500" : "text-rose-500"}">${wordPct}%</span></div>
+              <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-zinc-800 overflow-hidden"><div class="h-full rounded-full ${wordPct >= 60 ? "bg-emerald-500" : "bg-rose-500"}" style="width:${Math.max(8, wordPct)}%"></div></div>
+            </div>
+            <div class="p-3.5 rounded-2xl studio-subcard space-y-2">
+              <div class="flex justify-between font-bold"><span class="text-slate-700 dark:text-zinc-200">Keyword Wins</span><span class="text-cyan-500">${kws.length} Found</span></div>
+              <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-zinc-800 overflow-hidden"><div class="h-full rounded-full bg-cyan-500" style="width:${kwPct}%"></div></div>
+            </div>
+          </div>
+
+          <!-- Green Happy Card (Good Things) + Red Alert Cards (Improvements) -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <!-- Green Happy Wins -->
+            <div class="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="font-extrabold text-emerald-700 dark:text-emerald-300 text-sm flex items-center space-x-2">
+                  <span>😊 What's Working Great!</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold">${goodItems.length} Passed</span>
+              </div>
+              <div class="space-y-2">
+                ${goodItems.map(g => `
+                  <div class="p-2.5 rounded-xl bg-white/80 dark:bg-[#09090B]/80 border border-emerald-500/20 flex items-start space-x-2.5">
+                    <span class="text-emerald-500 font-black">✅</span>
+                    <span class="text-slate-800 dark:text-zinc-200 font-medium">${g}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <!-- Red Alert Fixes -->
+            <div class="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="font-extrabold text-rose-700 dark:text-rose-300 text-sm flex items-center space-x-2">
+                  <span>🚨 Red Alerts — Needs Improvement</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">${(a.critical_issues || []).length} Alerts</span>
+              </div>
+              <div class="space-y-2.5">
+                ${(a.critical_issues || []).map(it => `
+                  <div class="p-3 rounded-xl bg-white/85 dark:bg-[#09090B]/85 border-l-4 border-rose-500 space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-bold text-slate-900 dark:text-white">${it.issue}</span>
+                      <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[10px] font-extrabold shrink-0">${it.impact || "High"}</span>
+                    </div>
+                    <div class="text-emerald-700 dark:text-emerald-300 font-medium">💡 Fix: ${it.fix}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+
+          <!-- Keywords + People Also Ask -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div class="p-5 rounded-2xl studio-subcard space-y-3">
+              <div class="font-extrabold text-cyan-600 dark:text-cyan-400 text-sm">🎯 Easy-to-Rank Keywords (Click to Write Blog)</div>
+              <div class="flex flex-wrap gap-2">
+                ${kws.map(k => {
+                  const isLow = (k.difficulty || "").toLowerCase().includes("low");
+                  return `
+                  <button type="button" onclick="pickSeoKeyword('${(k.keyword || "").replace(/'/g, "\\'")}')"
+                    class="px-3.5 py-2 rounded-xl bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 hover:border-cyan-500 text-left transition shadow-xs">
+                    <div class="font-bold text-slate-900 dark:text-white">${k.keyword}</div>
+                    <div class="text-[10px] mt-0.5 flex items-center space-x-1.5">
+                      <span class="${isLow ? "text-emerald-500" : "text-amber-500"} font-bold">${isLow ? "🟢" : "🟡"} ${k.difficulty}</span>
+                      <span class="text-slate-400">· ${k.intent}</span>
+                    </div>
+                  </button>`;
+                }).join("")}
+              </div>
+            </div>
+
+            <div class="p-5 rounded-2xl studio-subcard space-y-2.5">
+              <div class="font-extrabold text-indigo-600 dark:text-indigo-400 text-sm">❓ People Also Ask (Great for FAQ Schema)</div>
+              <div class="space-y-1.5">
+                ${(a.people_also_ask || []).map((q, qi) => `
+                  <div class="p-2 rounded-xl bg-white/80 dark:bg-[#09090B]/70 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 font-medium">
+                    <span class="text-indigo-500 font-bold mr-1">Q${qi + 1}.</span> ${q}
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual 7-Day Growth Timeline -->
+          <div class="p-5 rounded-2xl studio-subcard text-xs space-y-3">
+            <div class="font-extrabold text-indigo-600 dark:text-indigo-400 text-sm">🚀 7-Day Step-by-Step Growth Roadmap</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              ${(a.growth_roadmap_7_days || []).map((d, di) => `
+                <div class="p-3.5 rounded-xl bg-white dark:bg-[#09090B] border border-indigo-500/25 space-y-1">
+                  <div class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">Phase ${di + 1}</div>
+                  <div class="text-slate-800 dark:text-zinc-200 leading-relaxed pt-1">${d}</div>
                 </div>
               `).join("")}
             </div>
-            <div class="p-4 rounded-2xl studio-subcard space-y-2">
-              <div class="font-extrabold text-emerald-600 dark:text-emerald-400">🎯 Low-Competition Keywords (Click to Target)</div>
-              <div class="flex flex-wrap gap-2">
-                ${kws.map(k => `
-                  <button type="button" onclick="pickSeoKeyword('${(k.keyword || "").replace(/'/g, "\\'")}')"
-                    class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 hover:border-cyan-500 text-left transition">
-                    <div class="font-bold text-slate-900 dark:text-white">${k.keyword}</div>
-                    <div class="text-[10px] text-slate-500 dark:text-zinc-400">${k.difficulty} · ${k.intent}</div>
-                  </button>
-                `).join("")}
-              </div>
-              <div class="pt-2 font-bold text-slate-700 dark:text-zinc-300">❓ People Also Ask:</div>
-              <ul class="list-disc pl-4 space-y-1 text-slate-600 dark:text-zinc-400">
-                ${(a.people_also_ask || []).map(q => `<li>${q}</li>`).join("")}
-              </ul>
-            </div>
-          </div>
-
-          <div class="p-4 rounded-2xl studio-subcard text-xs space-y-1.5">
-            <div class="font-extrabold text-indigo-600 dark:text-indigo-400">📅 7-Day Growth Roadmap</div>
-            ${(a.growth_roadmap_7_days || []).map(d => `<div class="text-slate-700 dark:text-zinc-300">• ${d}</div>`).join("")}
           </div>
         </div>
       `;
