@@ -1995,6 +1995,62 @@ function pickSeoKeyword(kw) {
   if (inp) inp.value = kw;
 }
 
+async function rewriteWeakSeoPage(idx) {
+  const wp = lastSeoAuditData?.crawl?.weak_pages?.[idx];
+  if (!wp) return;
+  const url = (document.getElementById("seo-site-url")?.value || "").trim();
+  const niche = (document.getElementById("seo-site-niche")?.value || "").trim();
+  const box = document.getElementById("seo-blog-result");
+  const btn = document.getElementById("btn-seo-blog");
+  if (btn) { btn.disabled = true; btn.innerText = "Upgrading Weak Page..."; }
+  try {
+    const res = await fetch(API_BASE + "/api/seo/rewrite-weak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        weak_page: wp,
+        url,
+        niche,
+        internal_links: lastSeoAuditData?.crawl?.internal_links || [url]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert("Upgrade error: " + (data.detail || "Failed"));
+      return;
+    }
+    const art = data.article || {};
+    lastGeneratedSeoBlog = art;
+    if (box) {
+      box.innerHTML = `
+        <div class="studio-panel rounded-3xl p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-600 text-[10px] font-bold">UPGRADED WEAK PAGE</span>
+              <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-1">${art.title}</h3>
+              <p class="text-xs text-slate-500 dark:text-zinc-400">Words: <b>${art.word_count || 0}</b> · Saved to workspace/seo_output/</p>
+            </div>
+            <button type="button" onclick="navigator.clipboard.writeText(lastGeneratedSeoBlog.faq_script_tag); alert('FAQ Schema copied!')"
+              class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">🧩 Copy FAQ Schema</button>
+          </div>
+          <div id="seo-blog-formatted" class="p-5 rounded-2xl bg-slate-50/70 dark:bg-[#09090B]/70 border border-slate-200 dark:border-zinc-800 max-h-[540px] overflow-y-auto space-y-3">
+            ${renderMarkdownToHtml(art.article_markdown || "")}
+          </div>
+        </div>
+      `;
+      switchSeoOutputTab("blog");
+    }
+  } catch (e) {
+    alert("Upgrade error:\n" + formatFetchError(e));
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="file-text" class="w-4 h-4"></i><span>2. Generate 1500+ Word Blog &amp; FAQ</span>`;
+      lucide.createIcons();
+    }
+  }
+}
+
 function switchSeoOutputTab(tab) {
   const empty = document.getElementById("seo-empty-state");
   const auditBox = document.getElementById("seo-audit-result");
@@ -2229,37 +2285,67 @@ async function runSeoSiteAudit() {
             </div>
           </div>
 
-          <!-- Keywords + People Also Ask -->
+          <!-- Keywords (Top 20) + People Also Ask -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div class="p-5 rounded-2xl studio-subcard space-y-3">
-              <h3 class="font-bold text-cyan-600 dark:text-cyan-400 text-base">🎯 Easy-to-Rank Keywords (Click to Write Blog)</h3>
-              <div class="flex flex-wrap gap-2">
-                ${kws.map(k => {
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-cyan-600 dark:text-cyan-400 text-base">🎯 Top ${kws.length} High-Potential Keywords</h3>
+                <span class="text-[11px] text-slate-500">Click any to Write Blog</span>
+              </div>
+              <div class="max-h-72 overflow-y-auto space-y-2 pr-1">
+                ${kws.map((k, ki) => {
                   const isLow = (k.difficulty || "").toLowerCase().includes("low");
                   return `
-                  <button type="button" onclick="pickSeoKeyword('${(k.keyword || "").replace(/'/g, "\\'")}')"
-                    class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 hover:border-cyan-500 text-left transition shadow-xs">
-                    <div class="text-[13px] font-semibold text-slate-900 dark:text-white">${k.keyword}</div>
-                    <div class="text-[11px] mt-0.5 flex items-center space-x-1.5">
-                      <span class="${isLow ? "text-emerald-500" : "text-amber-500"} font-semibold">${isLow ? "🟢" : "🟡"} ${k.difficulty}</span>
-                      <span class="text-slate-400">· ${k.intent}</span>
+                  <button type="button" onclick="pickSeoKeyword('${(k.keyword || "").replace(/'/g, "\\'")}'); generateSeoBlogAndFaq();"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 hover:border-cyan-500 text-left transition flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-[13px] font-semibold text-slate-900 dark:text-white"><span class="text-cyan-500 mr-1">#${k.rank || ki + 1}</span>${k.keyword}</div>
+                      <div class="text-[11px] mt-0.5 flex items-center space-x-2">
+                        <span class="${isLow ? "text-emerald-500" : "text-amber-500"} font-semibold">${isLow ? "🟢" : "🟡"} ${k.difficulty || "Low"}</span>
+                        <span class="text-slate-400">· ${k.intent || "Informational"}</span>
+                        ${k.trend_signal ? `<span class="text-indigo-500">· ${k.trend_signal}</span>` : ""}
+                      </div>
                     </div>
+                    <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-semibold shrink-0">Write →</span>
                   </button>`;
                 }).join("")}
               </div>
             </div>
 
             <div class="p-5 rounded-2xl studio-subcard space-y-3">
-              <h3 class="font-bold text-indigo-600 dark:text-indigo-400 text-base">❓ People Also Ask (Great for FAQ Schema)</h3>
-              <div class="space-y-2">
-                ${(a.people_also_ask || []).map((q, qi) => `
-                  <p class="p-2.5 rounded-xl bg-white/80 dark:bg-[#09090B]/70 border border-slate-200 dark:border-zinc-800 text-[13px] text-slate-700 dark:text-zinc-200">
-                    <b class="text-indigo-500 mr-1">Q${qi + 1}.</b> ${q}
-                  </p>
+              <h3 class="font-bold text-indigo-600 dark:text-indigo-400 text-base">🛠️ Weak / Thin Existing Pages (${(c.weak_pages || []).length})</h3>
+              <div class="max-h-72 overflow-y-auto space-y-2 pr-1">
+                ${(c.weak_pages || []).length === 0 ? `<p class="text-sm text-emerald-600">✅ No weak pages detected!</p>` : (c.weak_pages || []).slice(0, 6).map((wp, wi) => `
+                  <div class="p-3 rounded-xl bg-white/85 dark:bg-[#09090B]/85 border border-amber-500/30 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${wp.title || wp.url}</span>
+                      <button type="button" onclick="rewriteWeakSeoPage(${wi})"
+                        class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-[10px] font-bold shrink-0">Upgrade 1500w →</button>
+                    </div>
+                    <p class="text-[11px] text-rose-500">${(wp.weakness_reasons || []).join(" · ")}</p>
+                  </div>
                 `).join("")}
               </div>
             </div>
           </div>
+
+          <!-- Backlink & Off-Page Growth Targets -->
+          ${(data.backlink_opportunities || a.backlink_opportunities || []).length > 0 ? `
+          <div class="p-5 rounded-2xl studio-subcard space-y-3">
+            <h3 class="font-bold text-emerald-600 dark:text-emerald-400 text-base">🔗 High-DA Backlink &amp; Outreach Opportunities</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${(data.backlink_opportunities || a.backlink_opportunities || []).map(bl => `
+                <div class="p-3.5 rounded-xl bg-white dark:bg-[#09090B] border border-emerald-500/25 space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <h4 class="text-[13px] font-bold text-slate-900 dark:text-white">${bl.platform_or_site || ""}</h4>
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-semibold">${bl.type || "Backlink"}</span>
+                  </div>
+                  <p class="text-[12px] text-slate-600 dark:text-zinc-400">${bl.why_valuable || ""}</p>
+                  <p class="text-[12px] text-indigo-600 dark:text-indigo-300"><b>Pitch:</b> ${bl.outreach_pitch || ""}</p>
+                </div>
+              `).join("")}
+            </div>
+          </div>` : ""}
 
           <!-- Visual 7-Day Growth Timeline -->
           <div class="p-5 rounded-2xl studio-subcard space-y-3">

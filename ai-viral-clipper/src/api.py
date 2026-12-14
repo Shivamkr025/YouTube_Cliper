@@ -1099,10 +1099,27 @@ async def seo_run_audit(request):
         if not url:
             return JSONResponse({"detail": "Website URL is required"}, status_code=400)
         auditor = SiteAuditor()
-        res = await asyncio.to_thread(auditor.run_full_audit, url, niche)
+        res = await asyncio.to_thread(auditor.run_full_audit, url, niche, SEO_OUTPUT_DIR)
         return JSONResponse({"success": True, **res})
     except Exception as e:
         logger.error(f"SEO audit error: {e}", exc_info=True)
+        return JSONResponse({"detail": str(e)}, status_code=500)
+
+
+async def seo_rewrite_weak(request):
+    try:
+        req_data = await request.json()
+        weak_page = req_data.get("weak_page") or {}
+        url = (req_data.get("url") or "").strip()
+        niche = (req_data.get("niche") or "").strip()
+        internal_links = req_data.get("internal_links") or [url]
+        if not url or not weak_page:
+            return JSONResponse({"detail": "Website URL and weak_page are required"}, status_code=400)
+        engine = ContentEngine(SEO_OUTPUT_DIR)
+        article = await asyncio.to_thread(engine.rewrite_weak_blog, weak_page, url, niche, internal_links)
+        return JSONResponse({"success": True, "article": article})
+    except Exception as e:
+        logger.error(f"SEO rewrite weak error: {e}", exc_info=True)
         return JSONResponse({"detail": str(e)}, status_code=500)
 
 
@@ -1200,6 +1217,7 @@ routes = [
     Route("/api/seo/sites", endpoint=seo_save_site, methods=["POST"]),
     Route("/api/seo/sites/{site_id}", endpoint=seo_delete_site, methods=["DELETE"]),
     Route("/api/seo/audit", endpoint=seo_run_audit, methods=["POST"]),
+    Route("/api/seo/rewrite-weak", endpoint=seo_rewrite_weak, methods=["POST"]),
     Route("/api/seo/generate-blog", endpoint=seo_generate_blog, methods=["POST"]),
     Route("/api/seo/publish", endpoint=seo_publish_article, methods=["POST"]),
     Route("/api/seo/social-kit", endpoint=seo_social_and_community, methods=["POST"]),

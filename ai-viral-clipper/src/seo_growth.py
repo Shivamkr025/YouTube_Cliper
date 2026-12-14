@@ -18,6 +18,7 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
+from src.keyword_researcher import KeywordResearcher
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,17 @@ def _extract_json(raw: str) -> Any:
     fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
     if fence:
         text = fence.group(1).strip()
+    # Extract outermost JSON object/array if extra prose exists
+    first_obj = text.find("{")
+    first_arr = text.find("[")
+    starts = [i for i in (first_obj, first_arr) if i != -1]
+    if starts:
+        start = min(starts)
+        end = max(text.rfind("}"), text.rfind("]"))
+        if end > start:
+            text = text[start:end + 1]
+    # Remove trailing commas before } or ]
+    text = re.sub(r",\s*([}\]])", r"\1", text)
     return json.loads(text)
 
 
@@ -60,7 +72,11 @@ def call_gemini_seo(prompt: str) -> str:
         client = genai.Client(api_key=key)
         for model_name in candidate_models:
             try:
-                resp = client.models.generate_content(model=model_name, contents=prompt)
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config={"response_mime_type": "application/json"},
+                )
                 if resp.text:
                     return resp.text
             except Exception as e:
@@ -122,19 +138,41 @@ class SitesManager:
 
 
 class SiteAuditor:
-    """Crawls any website URL + fetches live autocomplete/Serper data + Gemini SEO analysis."""
+    """Full-site + /sitemap.xml + /blog crawler, Weak Blog Detector & Top 20 Keyword Researcher."""
 
-    def crawl_site(self, website_url: str, max_pages: int = 5) -> Dict[str, Any]:
+    def _parse_sitemap_urls(self, base_origin: str, domain: str) -> List[str]:
+        urls: List[str] = []
+        try:
+            r = requests.get(f"{base_origin}/sitemap.xml", headers=HEADERS, timeout=8)
+            if r.status_code == 200 and "<url" in r.text.lower():
+                xsoup = BeautifulSoup(r.text, "xml")
+                for loc in xsoup.find_all("loc"):
+                    u = (loc.get_text() or "").strip()
+                    if u and urlparse(u).netloc == domain:
+                        urls.append(u)
+        except Exception as e:
+            logger.warning(f"Sitemap parse notice: {e}")
+        return list(dict.fromkeys(urls))
+
+    def crawl_site(self, website_url: str, max_pages: int = 15, output_dir: Optional[str] = None) -> Dict[str, Any]:
         url = website_url.strip()
         if not url.startswith("http"):
             url = "https://" + url
 
         parsed_root = urlparse(url)
         domain = parsed_root.netloc
+        base_origin = f"{parsed_root.scheme}://{domain}"
+
+        sitemap_urls = self._parse_sitemap_urls(base_origin, domain)
+        # Prioritize homepage + /blog URLs from sitemap
+        blog_urls = [u for u in sitemap_urls if "/blog" in u.lower() or "/post" in u.lower() or "/article" in u.lower()]
+        other_urls = [u for u in sitemap_urls if u not in blog_urls]
+        seed_queue = list(dict.fromkeys([url] + blog_urls[:10] + other_urls[:6]))
+
         visited = set()
-        to_visit = [url]
+        to_visit = list(seed_queue)
         pages_info: List[Dict[str, Any]] = []
-        internal_links: List[str] = []
+        internal_links: List[str] = list(sitemap_urls[:30])
 
         while to_visit and len(visited) < max_pages:
             curr = to_visit.pop(0)
@@ -142,7 +180,7 @@ class SiteAuditor:
                 continue
             visited.add(curr)
             try:
-                resp = requests.get(curr, headers=HEADERS, timeout=12, allow_redirects=True)
+                resp = requests.get(curr, headers=HEADERS, timeout=10, allow_redirects=True)
                 if resp.status_code >= 400 or "text/html" not in resp.headers.get("Content-Type", ""):
                     continue
                 soup = BeautifulSoup(resp.text, "html.parser")
@@ -154,12 +192,25 @@ class SiteAuditor:
                 imgs = soup.find_all("img")
                 missing_alt = sum(1 for im in imgs if not (im.get("alt") or "").strip())
                 canonical = soup.find("link", attrs={"rel": "canonical"})
+                has_faq_schema = "FAQPage" in resp.text
                 body_text = soup.get_text(" ", strip=True)
                 word_count = len(body_text.split())
+                is_blog = any(seg in curr.lower() for seg in ["/blog", "/post", "/article", "/news", "/guide"])
+
+                weakness_reasons = []
+                if word_count < 500:
+                    weakness_reasons.append(f"Thin content ({word_count} words < 500)")
+                if not h1s:
+                    weakness_reasons.append("Missing H1 heading")
+                if not meta_desc:
+                    weakness_reasons.append("Missing Meta Description")
+                if is_blog and not has_faq_schema:
+                    weakness_reasons.append("Blog missing FAQ JSON-LD Schema")
 
                 pages_info.append({
                     "url": curr,
                     "title": title,
+                    "target_keyword": (h1s[0] if h1s else title).lower()[:80],
                     "meta_description": meta_desc,
                     "h1": h1s,
                     "h2": h2s,
@@ -167,6 +218,10 @@ class SiteAuditor:
                     "total_images": len(imgs),
                     "missing_alt_images": missing_alt,
                     "has_canonical": bool(canonical and canonical.get("href")),
+                    "has_faq_schema": has_faq_schema,
+                    "is_blog_post": is_blog,
+                    "weakness_reasons": weakness_reasons,
+                    "is_weak": len(weakness_reasons) > 0,
                     "snippet": body_text[:600],
                 })
 
@@ -176,30 +231,48 @@ class SiteAuditor:
                     if p.netloc == domain and p.scheme in ("http", "https"):
                         if full_href not in internal_links:
                             internal_links.append(full_href)
-                        if full_href not in visited and full_href not in to_visit and len(to_visit) < 10:
+                        if full_href not in visited and full_href not in to_visit and len(to_visit) < 20:
                             to_visit.append(full_href)
             except Exception as e:
                 logger.warning(f"Crawl notice for {curr}: {e}")
 
-        # Check robots.txt & sitemap.xml
-        base_origin = f"{parsed_root.scheme}://{domain}"
         has_robots = False
-        has_sitemap = False
+        has_sitemap = len(sitemap_urls) > 0
         try:
             has_robots = requests.get(f"{base_origin}/robots.txt", headers=HEADERS, timeout=6).status_code == 200
         except Exception:
             pass
-        try:
-            has_sitemap = requests.get(f"{base_origin}/sitemap.xml", headers=HEADERS, timeout=6).status_code == 200
-        except Exception:
-            pass
+        if not has_sitemap:
+            try:
+                has_sitemap = requests.get(f"{base_origin}/sitemap.xml", headers=HEADERS, timeout=6).status_code == 200
+            except Exception:
+                pass
+
+        weak_pages = [p for p in pages_info if p.get("is_weak")]
+        existing_blogs = [p for p in pages_info if p.get("is_blog_post")]
+
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+            with open(os.path.join(output_dir, "existing_content.json"), "w", encoding="utf-8") as f:
+                json.dump({
+                    "domain": domain,
+                    "website_url": url,
+                    "crawled_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "total_pages_crawled": len(pages_info),
+                    "existing_blogs_count": len(existing_blogs),
+                    "weak_pages_count": len(weak_pages),
+                    "pages": pages_info,
+                }, f, indent=2, ensure_ascii=False)
 
         return {
             "website_url": url,
             "domain": domain,
             "pages_crawled": len(pages_info),
+            "existing_blogs_count": len(existing_blogs),
+            "weak_pages": weak_pages,
             "pages": pages_info,
-            "internal_links": internal_links[:25],
+            "internal_links": internal_links[:30],
+            "sitemap_urls_count": len(sitemap_urls),
             "has_robots_txt": has_robots,
             "has_sitemap_xml": has_sitemap,
         }
@@ -243,19 +316,19 @@ class SiteAuditor:
             pass
         return {"source": "google_suggest_gemini", "competitors": [], "paa": [], "suggestions": suggestions}
 
-    def run_full_audit(self, website_url: str, niche: str = "") -> Dict[str, Any]:
-        crawl = self.crawl_site(website_url, max_pages=5)
+    def run_full_audit(self, website_url: str, niche: str = "", output_dir: Optional[str] = None) -> Dict[str, Any]:
+        crawl = self.crawl_site(website_url, max_pages=15, output_dir=output_dir)
         main_page = crawl["pages"][0] if crawl["pages"] else {}
         inferred_niche = niche.strip() or main_page.get("title") or crawl["domain"]
         search_data = self._fetch_serper_or_suggest(inferred_niche)
 
         prompt = f"""
 You are a Senior Technical SEO & Growth Strategist.
-Analyze this live crawled website data and return an actionable SEO Audit + Keyword & Growth Plan.
+Analyze this live crawled website data and return an actionable SEO Audit + Growth Plan.
 
 Website URL: {crawl['website_url']}
-User Niche Hint: {niche or 'Auto-detect from crawl'}
-Crawled Pages Summary: {json.dumps(crawl['pages'], ensure_ascii=False)[:3500]}
+User Category/Niche Hint: {niche or 'Auto-detect from crawl'}
+Crawled Pages Summary: {json.dumps(crawl['pages'][:6], ensure_ascii=False)[:3500]}
 Robots.txt exists: {crawl['has_robots_txt']} | Sitemap.xml exists: {crawl['has_sitemap_xml']}
 Live Search / Suggest Data: {json.dumps(search_data, ensure_ascii=False)[:1200]}
 
@@ -267,9 +340,6 @@ Return ONLY valid JSON with these exact keys:
   "critical_issues": [
     {{"issue": "...", "impact": "High/Medium", "fix": "Exact actionable fix"}}
   ],
-  "long_tail_keywords": [
-    {{"keyword": "...", "intent": "Informational/Commercial", "difficulty": "Low/Medium", "blog_idea": "..."}}
-  ],
   "people_also_ask": ["Question 1?", "Question 2?", "Question 3?", "Question 4?", "Question 5?"],
   "top_competitors": ["competitor1.com - why they rank", "competitor2.com - why they rank"],
   "growth_roadmap_7_days": ["Day 1-2: ...", "Day 3-4: ...", "Day 5-7: ..."]
@@ -277,10 +347,26 @@ Return ONLY valid JSON with these exact keys:
 """
         raw = call_gemini_seo(prompt)
         analysis = _extract_json(raw)
+
+        # Step 2: Run Category & Domain Top 20 Keywords + Backlinks Researcher
+        kw_dir = output_dir or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "workspace", "seo_output")
+        researcher = KeywordResearcher(kw_dir)
+        kw_payload = researcher.find_top_20_keywords(
+            domain=crawl["domain"],
+            category=inferred_niche,
+            crawled_pages=crawl["pages"],
+            existing_content=crawl["pages"],
+            call_gemini_fn=call_gemini_seo,
+        )
+        analysis["long_tail_keywords"] = kw_payload.get("top_20_keywords", [])
+        analysis["backlink_opportunities"] = kw_payload.get("backlink_opportunities", [])
+
         return {
             "crawl": crawl,
             "search_source": search_data.get("source"),
             "live_suggestions": search_data.get("suggestions", []),
+            "top_20_keywords": kw_payload.get("top_20_keywords", []),
+            "backlink_opportunities": kw_payload.get("backlink_opportunities", []),
             "analysis": analysis,
         }
 
@@ -398,6 +484,49 @@ Return ONLY valid JSON:
             "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         })
         return data
+
+    def rewrite_weak_blog(
+        self,
+        weak_page: Dict[str, Any],
+        website_url: str,
+        niche: str,
+        internal_links: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """Rewrites and expands a thin/weak existing page into a 1,500+ word SEO article with FAQ Schema."""
+        kw = weak_page.get("target_keyword") or weak_page.get("title") or niche
+        return self.generate_blog_and_faq(
+            website_url=website_url,
+            niche=f"{niche} (Upgrading existing URL: {weak_page.get('url', website_url)} | Fixes needed: {', '.join(weak_page.get('weakness_reasons', []))})",
+            target_keyword=kw,
+            internal_links=internal_links,
+        )
+
+    def batch_write_top_20(
+        self,
+        website_url: str,
+        niche: str,
+        top_20_keywords: List[Dict[str, Any]],
+        internal_links: Optional[List[str]] = None,
+        limit: int = 3,
+    ) -> List[Dict[str, Any]]:
+        """Batch-writes 1,500+ word SEO articles for prioritized Top 20 keywords with rate-limit delays."""
+        generated: List[Dict[str, Any]] = []
+        for idx, kw_obj in enumerate((top_20_keywords or [])[:max(1, limit)]):
+            kw = kw_obj.get("keyword") or ""
+            if not kw:
+                continue
+            target_page = kw_obj.get("target_internal_page")
+            links = ([target_page] if target_page else []) + (internal_links or [website_url])
+            art = self.generate_blog_and_faq(
+                website_url=website_url,
+                niche=niche,
+                target_keyword=kw,
+                internal_links=links,
+            )
+            generated.append(art)
+            if idx + 1 < limit:
+                time.sleep(1.5)
+        return generated
 
 
 class MultiCMSPublisher:
@@ -584,3 +713,43 @@ Return ONLY a JSON array of objects matching each thread in order:
         except Exception as e:
             logger.warning(f"Reddit draft generation notice: {e}")
         return threads
+
+
+if __name__ == "__main__":
+    import argparse
+    from dotenv import load_dotenv
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    load_dotenv(os.path.join(base_dir, ".env"))
+    out_dir = os.path.join(base_dir, "workspace", "seo_output")
+
+    parser = argparse.ArgumentParser(description="Universal AI SEO & Growth Engine CLI")
+    parser.add_argument("--url", default="https://spendjoy.fun", help="Target website URL")
+    parser.add_argument("--category", default="Mini Browser Gaming", help="Website category/niche")
+    parser.add_argument("--audit-only", action="store_true", help="Run Step 1 + Step 2 (Audit + Top 20 Keywords)")
+    parser.add_argument("--rewrite-weak", action="store_true", help="Rewrite weak existing pages")
+    parser.add_argument("--batch-new", type=int, default=0, help="Write N new blogs from top_20_keywords.json")
+    parser.add_argument("--full-run", action="store_true", help="Run full audit + weak rewrite + batch new")
+    args = parser.parse_args()
+
+    auditor = SiteAuditor()
+    audit_res = auditor.run_full_audit(args.url, args.category, output_dir=out_dir)
+    crawl = audit_res["crawl"]
+    top20 = audit_res.get("top_20_keywords", [])
+    print(f"AUDIT_OK: domain={crawl['domain']} pages={crawl['pages_crawled']} blogs={crawl['existing_blogs_count']} weak={len(crawl['weak_pages'])} top20={len(top20)} backlinks={len(audit_res.get('backlink_opportunities', []))}")
+    for k in top20[:5]:
+        print(f"  #{k.get('rank')} {k.get('keyword')} ({k.get('difficulty')})")
+
+    if args.audit_only:
+        raise SystemExit(0)
+
+    engine = ContentEngine(out_dir)
+    if args.rewrite_weak or args.full_run:
+        for wp in crawl.get("weak_pages", [])[:2]:
+            rewritten = engine.rewrite_weak_blog(wp, args.url, args.category, crawl.get("internal_links"))
+            print("REWRITTEN:", rewritten["slug"], rewritten["word_count"])
+    if args.batch_new > 0 or args.full_run:
+        cnt = args.batch_new if args.batch_new > 0 else 2
+        batch = engine.batch_write_top_20(args.url, args.category, top20, crawl.get("internal_links"), limit=cnt)
+        for b in batch:
+            print("BATCH_WRITTEN:", b["slug"], b["word_count"])
