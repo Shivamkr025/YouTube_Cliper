@@ -51,7 +51,7 @@ def _slugify(text: str) -> str:
     return s[:70] or f"seo-post-{int(time.time())}"
 
 
-def call_gemini_seo(prompt: str) -> str:
+def call_gemini_seo(prompt: str, json_mode: bool = True) -> str:
     from google import genai
     keys = [
         os.getenv("GEMINI_API_KEY", "").strip(),
@@ -68,15 +68,15 @@ def call_gemini_seo(prompt: str) -> str:
         "gemini-2.5-flash",
     ]
     last_err = None
+    cfg = {"response_mime_type": "application/json"} if json_mode else None
     for idx, key in enumerate(keys):
         client = genai.Client(api_key=key)
         for model_name in candidate_models:
             try:
-                resp = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config={"response_mime_type": "application/json"},
-                )
+                kwargs = {"model": model_name, "contents": prompt}
+                if cfg:
+                    kwargs["config"] = cfg
+                resp = client.models.generate_content(**kwargs)
                 if resp.text:
                     return resp.text
             except Exception as e:
@@ -420,21 +420,57 @@ Requirements:
 2. Include 5 high-value FAQs at the end AND output them separately so we can build valid `FAQPage` JSON-LD Schema.
 3. Provide SEO `meta_title` (<= 60 chars), `meta_description` (<= 155 chars), `slug`, and 3 `image_alt_suggestions`.
 
-Return ONLY valid JSON:
+Format your response using these EXACT section markers (no extra text before or after):
+
+===META_JSON===
 {{
   "title": "...",
   "slug": "...",
   "meta_title": "...",
   "meta_description": "...",
-  "image_alt_suggestions": ["alt 1", "alt 2", "alt 3"],
-  "article_markdown": "... full 1500+ word markdown article ...",
-  "faqs": [
-    {{"question": "...", "answer": "..."}}
-  ]
+  "image_alt_suggestions": ["alt 1", "alt 2", "alt 3"]
 }}
+===ARTICLE_MARKDOWN===
+(Write the full 1500+ word Markdown article here)
+===FAQS_JSON===
+[
+  {{"question": "...", "answer": "..."}}
+]
 """
-        raw = call_gemini_seo(prompt)
-        data = _extract_json(raw)
+        raw = call_gemini_seo(prompt, json_mode=False)
+        data: Dict[str, Any] = {}
+        if "===ARTICLE_MARKDOWN===" in raw:
+            meta_part = raw.split("===META_JSON===")[-1].split("===ARTICLE_MARKDOWN===")[0].strip()
+            rest = raw.split("===ARTICLE_MARKDOWN===")[1]
+            if "===FAQS_JSON===" in rest:
+                article_part, faqs_part = rest.split("===FAQS_JSON===", 1)
+            else:
+                article_part, faqs_part = rest, "[]"
+            try:
+                data = _extract_json(meta_part)
+            except Exception:
+                data = {"title": target_keyword, "meta_title": target_keyword[:60], "meta_description": ""}
+            data["article_markdown"] = article_part.strip()
+            try:
+                data["faqs"] = _extract_json(faqs_part)
+            except Exception:
+                data["faqs"] = []
+        else:
+            try:
+                data = _extract_json(raw)
+            except Exception:
+                # Fallback if Gemini returned plain Markdown directly
+                first_h1 = next((ln.lstrip("# ").strip() for ln in raw.splitlines() if ln.strip().startswith("#")), target_keyword)
+                data = {
+                    "title": first_h1,
+                    "slug": _slugify(first_h1),
+                    "meta_title": first_h1[:60],
+                    "meta_description": f"Complete guide on {target_keyword} at {website_url}."[:155],
+                    "image_alt_suggestions": [target_keyword],
+                    "article_markdown": raw.strip(),
+                    "faqs": [],
+                }
+
         slug = _slugify(data.get("slug") or data.get("title") or target_keyword)
         data["slug"] = slug
 

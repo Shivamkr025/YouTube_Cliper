@@ -2444,10 +2444,25 @@ async function generateSeoBlogAndFaq() {
 async function publishCurrentSeoBlog() {
   if (!lastGeneratedSeoBlog) return;
   const url = (document.getElementById("seo-site-url")?.value || "").trim();
+  const choice = prompt(
+    "Publish Method choose karein:\n1 = Local Export (workspace/seo_output/)\n2 = Custom Website Webhook URL (Next.js / API)\n3 = WordPress REST API (.env credentials)\n\nNumber likhein (1, 2, ya 3):",
+    "1"
+  );
+  if (!choice) return;
+  let method = "local";
+  let webhookUrl = "";
+  if (choice.trim() === "2") {
+    method = "webhook";
+    webhookUrl = prompt("Apni website ka Blog Publish Webhook / API URL daalein (e.g. https://spendjoy.fun/api/publish-blog):", "");
+    if (!webhookUrl) return;
+  } else if (choice.trim() === "3") {
+    method = "wordpress";
+  }
+
   const res = await fetch(API_BASE + "/api/seo/publish", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ article: lastGeneratedSeoBlog, url, method: "local" })
+    body: JSON.stringify({ article: lastGeneratedSeoBlog, url, method, webhook_url: webhookUrl })
   });
   const data = await res.json();
   if (res.ok && data.success) {
