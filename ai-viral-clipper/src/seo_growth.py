@@ -65,23 +65,28 @@ def call_gemini_seo(prompt: str, json_mode: bool = True) -> str:
         "gemini-3.5-flash-lite",
         "gemini-3.5-flash",
         "gemini-3.8-flash",
-        "gemini-2.5-flash",
     ]
     last_err = None
     cfg = {"response_mime_type": "application/json"} if json_mode else None
     for idx, key in enumerate(keys):
         client = genai.Client(api_key=key)
         for model_name in candidate_models:
-            try:
-                kwargs = {"model": model_name, "contents": prompt}
-                if cfg:
-                    kwargs["config"] = cfg
-                resp = client.models.generate_content(**kwargs)
-                if resp.text:
-                    return resp.text
-            except Exception as e:
-                last_err = e
-                logger.warning(f"SEO Gemini key #{idx + 1} model '{model_name}' failed: {e}")
+            for attempt in range(2):
+                try:
+                    kwargs = {"model": model_name, "contents": prompt}
+                    if cfg:
+                        kwargs["config"] = cfg
+                    resp = client.models.generate_content(**kwargs)
+                    if resp.text:
+                        return resp.text
+                except Exception as e:
+                    last_err = e
+                    err_str = str(e)
+                    logger.warning(f"SEO Gemini key #{idx + 1} model '{model_name}' (try {attempt + 1}) failed: {e}")
+                    if ("503" in err_str or "429" in err_str) and attempt == 0:
+                        time.sleep(1.5)
+                        continue
+                    break
     raise RuntimeError(f"Gemini API error: {last_err}")
 
 
