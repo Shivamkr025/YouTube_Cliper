@@ -2243,6 +2243,24 @@ async function runSeoSiteAudit() {
             </div>
           </div>
 
+          <!-- Website Traffic & Top-Ranking Pages Overview -->
+          ${data.traffic_report ? (() => {
+            const tr = data.traffic_report;
+            return `
+            <div class="p-5 rounded-2xl studio-subcard space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-bold text-indigo-600 dark:text-indigo-400 text-base">📈 Website Traffic &amp; Top-Ranking Blueprint</h3>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-semibold">${tr.data_source || "SEO Estimator"}</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="p-3 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800"><span class="text-slate-500">Total Clicks</span><div class="text-base font-bold text-slate-900 dark:text-white mt-0.5">${tr.total_clicks || "-"}</div></div>
+                <div class="p-3 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800"><span class="text-slate-500">Impressions</span><div class="text-base font-bold text-slate-900 dark:text-white mt-0.5">${tr.impressions || "-"}</div></div>
+                <div class="p-3 rounded-xl bg-white dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800"><span class="text-slate-500">Average CTR</span><div class="text-base font-bold text-emerald-500 mt-0.5">${tr.avg_ctr || "-"}</div></div>
+              </div>
+              <p class="text-[12.5px] text-slate-700 dark:text-zinc-300"><b>Winning Blueprint:</b> ${tr.top_ranking_blueprint || ""}</p>
+            </div>`;
+          })() : ""}
+
           <!-- Green Happy Card (Good Things) + Red Alert Cards (Improvements) -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <!-- Green Happy Wins -->
@@ -2300,10 +2318,11 @@ async function runSeoSiteAudit() {
                     class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 hover:border-cyan-500 text-left transition flex items-center justify-between gap-2">
                     <div>
                       <div class="text-[13px] font-semibold text-slate-900 dark:text-white"><span class="text-cyan-500 mr-1">#${k.rank || ki + 1}</span>${k.keyword}</div>
-                      <div class="text-[11px] mt-0.5 flex items-center space-x-2">
-                        <span class="${isLow ? "text-emerald-500" : "text-amber-500"} font-semibold">${isLow ? "🟢" : "🟡"} ${k.difficulty || "Low"}</span>
-                        <span class="text-slate-400">· ${k.intent || "Informational"}</span>
-                        ${k.trend_signal ? `<span class="text-indigo-500">· ${k.trend_signal}</span>` : ""}
+                      <div class="text-[11px] mt-0.5 flex flex-wrap items-center gap-2">
+                        <span class="${isLow ? "text-emerald-500" : "text-amber-500"} font-semibold">${isLow ? "🟢" : "🟡"} ${k.difficulty || "Low"}${k.kd_score ? ` (KD ${k.kd_score})` : ""}</span>
+                        ${k.relevance_match ? `<span class="text-cyan-600 dark:text-cyan-400 font-semibold">· ${k.relevance_match}% Match</span>` : ""}
+                        ${k.search_volume ? `<span class="text-slate-500">· ${k.search_volume}</span>` : ""}
+                        ${k.trend_growth ? `<span class="text-indigo-500 font-semibold">· ${k.trend_growth}</span>` : ""}
                       </div>
                     </div>
                     <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-semibold shrink-0">Write →</span>

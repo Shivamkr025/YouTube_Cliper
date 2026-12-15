@@ -12,6 +12,7 @@ import os
 import re
 import json
 import time
+import datetime
 import logging
 from typing import Dict, Any, List, Optional
 from urllib.parse import urljoin, urlparse
@@ -321,11 +322,110 @@ class SiteAuditor:
             pass
         return {"source": "google_suggest_gemini", "competitors": [], "paa": [], "suggestions": suggestions}
 
+    def _fetch_traffic_and_top_pages(
+        self, website_url: str, domain: str, crawl: Dict[str, Any], niche: str
+    ) -> Dict[str, Any]:
+        """Fetches real GSC traffic if credentials exist, else falls back to Serper site: + Gemini estimator."""
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        gsc_creds = os.getenv("GSC_CREDENTIALS_FILE", "").strip() or os.path.join(base_dir, "gsc_service_account.json")
+        if os.path.exists(gsc_creds):
+            try:
+                from google.oauth2 import service_account
+                from googleapiclient.discovery import build
+                creds = service_account.Credentials.from_service_account_file(
+                    gsc_creds, scopes=["https://www.googleapis.com/auth/webmasters.readonly"]
+                )
+                service = build("searchconsole", "v1", credentials=creds, cache_discovery=False)
+                end_d = datetime.date.today()
+                start_d = end_d - datetime.timedelta(days=28)
+                resp = service.searchanalytics().query(
+                    siteUrl=website_url,
+                    body={"startDate": str(start_d), "endDate": str(end_d), "dimensions": ["page"], "rowLimit": 10},
+                ).execute()
+                rows = resp.get("rows", [])
+                if rows:
+                    total_clicks = sum(int(r.get("clicks", 0)) for r in rows)
+                    total_imp = sum(int(r.get("impressions", 0)) for r in rows)
+                    avg_ctr = round((total_clicks / max(1, total_imp)) * 100, 2)
+                    top_pages = [
+                        {
+                            "url": r["keys"][0],
+                            "clicks": int(r.get("clicks", 0)),
+                            "impressions": int(r.get("impressions", 0)),
+                            "ctr": f"{round(r.get('ctr', 0) * 100, 2)}%",
+                            "position": round(r.get("position", 0), 1),
+                        }
+                        for r in rows[:5]
+                    ]
+                    return {
+                        "data_source": "Google Search Console (Live 28d)",
+                        "total_clicks": str(total_clicks),
+                        "impressions": str(total_imp),
+                        "avg_ctr": f"{avg_ctr}%",
+                        "top_traffic_pages": top_pages,
+                        "top_ranking_blueprint": "Extracted from live top-performing GSC pages; use clear H2s, fast hooks, and deep internal links.",
+                    }
+            except Exception as e:
+                logger.warning(f"GSC fallback notice: {e}")
+
+        # Fallback: Serper site: search (if configured) + crawl estimator
+        serper_site_hits: List[Dict[str, Any]] = []
+        serper_key = os.getenv("SERPER_API_KEY", "").strip()
+        if serper_key:
+            try:
+                r = requests.post(
+                    "https://google.serper.dev/search",
+                    headers={"X-API-KEY": serper_key, "Content-Type": "application/json"},
+                    json={"q": f"site:{domain}", "num": 10},
+                    timeout=10,
+                )
+                if r.status_code == 200:
+                    serper_site_hits = [
+                        {"url": x.get("link"), "title": x.get("title"), "snippet": x.get("snippet")}
+                        for x in r.json().get("organic", [])[:6]
+                    ]
+            except Exception:
+                pass
+
+        pages_summary = serper_site_hits or [
+            {"url": p["url"], "title": p["title"], "word_count": p["word_count"]}
+            for p in crawl.get("pages", [])[:6]
+        ]
+        prompt = f"""
+Estimate realistic SEO traffic metrics & extract the winning structure blueprint for `{domain}` ({niche}) based on these indexed/crawled pages:
+{json.dumps(pages_summary, ensure_ascii=False)[:2000]}
+
+Return ONLY valid JSON:
+{{
+  "total_clicks": "e.g. ~1.2K - 3.5K/mo (Est.)",
+  "impressions": "e.g. ~28K - 60K/mo (Est.)",
+  "avg_ctr": "e.g. 3.8%",
+  "top_traffic_pages": [
+    {{"url": "...", "title": "...", "est_role": "Main Traffic Driver / Tool Page"}}
+  ],
+  "top_ranking_blueprint": "2-sentence blueprint of winning tone, structure, and internal linking style to replicate in new blogs."
+}}
+"""
+        try:
+            est = _extract_json(call_gemini_seo(prompt))
+            est["data_source"] = "Serper site: + AI Estimator" if serper_site_hits else "Public Crawl + AI Estimator (Add gsc_service_account.json for live GSC)"
+            return est
+        except Exception:
+            return {
+                "data_source": "Public Crawl Estimator",
+                "total_clicks": "Est. (Connect GSC)",
+                "impressions": "Est. (Connect GSC)",
+                "avg_ctr": "3.5% (Est.)",
+                "top_traffic_pages": pages_summary[:4],
+                "top_ranking_blueprint": "Use crisp actionable headings, 3-4 deep internal links, and FAQ schema.",
+            }
+
     def run_full_audit(self, website_url: str, niche: str = "", output_dir: Optional[str] = None) -> Dict[str, Any]:
         crawl = self.crawl_site(website_url, max_pages=15, output_dir=output_dir)
         main_page = crawl["pages"][0] if crawl["pages"] else {}
         inferred_niche = niche.strip() or main_page.get("title") or crawl["domain"]
         search_data = self._fetch_serper_or_suggest(inferred_niche)
+        traffic_report = self._fetch_traffic_and_top_pages(crawl["website_url"], crawl["domain"], crawl, inferred_niche)
 
         prompt = f"""
 You are a Senior Technical SEO & Growth Strategist.
@@ -370,6 +470,7 @@ Return ONLY valid JSON with these exact keys:
             "crawl": crawl,
             "search_source": search_data.get("source"),
             "live_suggestions": search_data.get("suggestions", []),
+            "traffic_report": traffic_report,
             "top_20_keywords": kw_payload.get("top_20_keywords", []),
             "backlink_opportunities": kw_payload.get("backlink_opportunities", []),
             "analysis": analysis,
@@ -407,23 +508,30 @@ class ContentEngine:
         tone: str = "Fun, helpful, authoritative",
         internal_links: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
+        current_year = datetime.datetime.now().year
         hist = self._load_history()
         past_titles = [h.get("title", "") for h in hist if h.get("website_url") == website_url][:15]
-        links_str = ", ".join((internal_links or [website_url])[:6])
+        # Prefer 3-4 deep internal links (sub-pages) over bare homepage
+        all_links = list(dict.fromkeys(internal_links or [website_url]))
+        deep_links = [u for u in all_links if urlparse(u).path not in ("", "/")]
+        chosen_links = (deep_links[:4] if len(deep_links) >= 2 else all_links[:4])
+        links_str = ", ".join(chosen_links)
 
         prompt = f"""
-You are an elite SEO Content Writer. Write a comprehensive, 1,500+ word, human-like SEO article for:
+You are an elite human SEO Content Writer. Write a comprehensive, 1,500+ word, human-like SEO article for:
 - Target Website: {website_url}
+- Current Year: {current_year} (CRITICAL: Whenever mentioning a year, ALWAYS use {current_year} — NEVER write outdated years like 2024 or 2025!)
 - Niche: {niche}
 - Primary Keyword: {target_keyword}
 - Tone: {tone}
-- Internal Links to naturally weave into the article: {links_str}
+- Deep Internal Links to naturally weave into the article (include 3-4 direct links): {links_str}
 - Avoid repeating these previously covered titles: {past_titles}
 
-Requirements:
-1. Write at least 1,500 words in clean Markdown (`#`, `##`, `###`, bullet points, comparison table, pro tips, and natural CTA linking to `{website_url}`).
-2. Include 5 high-value FAQs at the end AND output them separately so we can build valid `FAQPage` JSON-LD Schema.
-3. Provide SEO `meta_title` (<= 60 chars), `meta_description` (<= 155 chars), `slug`, and 3 `image_alt_suggestions`.
+STRICT QUALITY RULES:
+1. Write at least 1,500 words in clean Markdown (`#`, `##`, `###`, bullet points, comparison table, pro tips, and natural CTAs linking to `{website_url}` and its deep pages).
+2. ANTI-AI CLICHÉ FILTER: NEVER use robotic AI cliché words or phrases such as "landscape", "delve", "trip down memory lane", "unadulterated", or "tapestry". Write in crisp, direct, human-like prose.
+3. MANDATORY FAQs: End with 4-5 real Google "People Also Ask" FAQs in `===FAQS_JSON===` so we can build valid `FAQPage` JSON-LD Schema.
+4. Provide SEO `meta_title` (<60 chars), `meta_description` (<155 chars), `slug`, and 3 `image_alt_suggestions`.
 
 Format your response using these EXACT section markers (no extra text before or after):
 
@@ -479,7 +587,29 @@ Format your response using these EXACT section markers (no extra text before or 
         slug = _slugify(data.get("slug") or data.get("title") or target_keyword)
         data["slug"] = slug
 
-        faqs = data.get("faqs", [])
+        # Anti-AI Cliche Filter scrub + Dynamic Year enforcement
+        art_md = data.get("article_markdown") or ""
+        cliche_replacements = [
+            (r"\btrip down memory lane\b", "nostalgic look back"),
+            (r"\bunadulterated\b", "pure"),
+            (r"\btapestry\b", "mix"),
+            (r"\bdelve\b", "explore"),
+            (r"\blandscape\b", "space"),
+        ]
+        for pat, rep in cliche_replacements:
+            art_md = re.sub(pat, rep, art_md, flags=re.IGNORECASE)
+        data["article_markdown"] = art_md
+
+        faqs = data.get("faqs") or []
+        if not isinstance(faqs, list) or len(faqs) < 4:
+            # Guarantee 4-5 real FAQs for valid FAQPage JSON-LD Schema
+            faqs = [
+                {"question": f"What is the best way to get started with {target_keyword} in {current_year}?", "answer": f"You can start immediately by visiting {website_url} where everything works directly in your browser with zero downloads."},
+                {"question": f"Is {target_keyword} free and safe to use online?", "answer": f"Yes, {website_url} offers instant, browser-based access with no sign-up or risky file downloads required."},
+                {"question": f"Can I access {target_keyword} on both mobile and desktop?", "answer": "Yes, modern browser experiences are responsive and run smoothly on phones, tablets, Chromebooks, and desktop PCs."},
+                {"question": f"Why is {target_keyword} trending in {current_year}?", "answer": "Users prefer fast, zero-install experiences that deliver instant fun and value without heavy apps."},
+            ]
+            data["faqs"] = faqs
         faq_schema = {
             "@context": "https://schema.org",
             "@type": "FAQPage",

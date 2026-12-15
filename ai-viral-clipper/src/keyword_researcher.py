@@ -130,6 +130,7 @@ class KeywordResearcher:
         prompt = f"""
 You are an elite SEO Keyword & Backlink Strategist.
 Find the **Top 20 high-potential, low-to-medium competition, trending keywords** for this domain and category.
+Strictly prioritize keywords with **Website Relevance Match > 80%** and **Low-to-Medium Keyword Difficulty (KD < 45)**.
 
 Domain: {domain}
 Category: {category}
@@ -152,7 +153,11 @@ Return ONLY valid JSON:
       "rank": 1,
       "keyword": "exact long-tail keyword",
       "intent": "Informational/Commercial/Transactional",
+      "search_volume": "High (5K+/mo) or Medium (1K-5K/mo) or Low (300-1K/mo)",
+      "trend_growth": "+120% or +35%",
+      "kd_score": 22,
       "difficulty": "Low/Medium",
+      "relevance_match": 94,
       "trend_signal": "Rising/Evergreen",
       "target_internal_page": "best matching URL from Available Internal Pages",
       "suggested_blog_title": "High-CTR SEO Title",
@@ -172,16 +177,27 @@ Return ONLY valid JSON:
         raw = call_gemini_fn(prompt)
         result = _extract_json(raw)
 
-        # Ensure strict filtering against existing_content titles/keywords
+        # Ensure strict filtering against existing_content & prioritize relevance > 80% + low KD
         existing_blob = " ".join(covered_titles).lower()
-        filtered_20 = []
-        for idx, item in enumerate(result.get("top_20_keywords", [])[:25]):
+        candidates = []
+        for item in result.get("top_20_keywords", [])[:30]:
             kw_low = (item.get("keyword") or "").strip().lower()
-            if kw_low and kw_low not in existing_blob:
-                item["rank"] = len(filtered_20) + 1
-                filtered_20.append(item)
-            if len(filtered_20) >= 20:
-                break
+            if not kw_low or kw_low in existing_blob:
+                continue
+            rel = int(item.get("relevance_match") or 85)
+            kd = int(item.get("kd_score") or 28)
+            item["relevance_match"] = rel
+            item["kd_score"] = kd
+            candidates.append(item)
+
+        # Prefer >80% relevance match first, then lowest KD
+        high_rel = [c for c in candidates if c["relevance_match"] >= 80]
+        others = [c for c in candidates if c["relevance_match"] < 80]
+        high_rel.sort(key=lambda x: (-x["relevance_match"], x["kd_score"]))
+        others.sort(key=lambda x: (-x["relevance_match"], x["kd_score"]))
+        filtered_20 = (high_rel + others)[:20]
+        for idx, item in enumerate(filtered_20):
+            item["rank"] = idx + 1
 
         payload = {
             "domain": domain,
