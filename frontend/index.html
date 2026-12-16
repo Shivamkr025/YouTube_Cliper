@@ -318,19 +318,28 @@
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
-            <input type="text" id="s3d-prompt" placeholder="Describe any 3D character or web element (e.g. cute stylized cartoon chef character)..."
+            <input type="text" id="s3d-prompt" placeholder="Describe any 3D character or web element (e.g. cute boy in orange hoodie, Pixar style)..."
               class="md:col-span-6 px-4 py-3.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-white focus:outline-none focus:border-violet-500 text-sm">
             <select id="s3d-style" class="md:col-span-3 px-3.5 py-3 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-white font-semibold">
+              <option value="Stylized Character" selected>Stylized Pixar Character</option>
               <option value="Low-Poly Game Ready">Low-Poly Game Ready</option>
-              <option value="Stylized Character">Stylized Character</option>
               <option value="3D Web Icon">3D Web Icon</option>
               <option value="Realistic">Realistic</option>
             </select>
             <select id="s3d-engine" class="md:col-span-3 px-3.5 py-3 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-white font-semibold">
-              <option value="builtin">Instant 3D Builder (Free)</option>
-              <option value="tripo3d">Tripo3D API (TRIPO_API_KEY)</option>
+              <option value="huggingface" selected>Pixar 2D + HF Hunyuan3D-2 (Free)</option>
+              <option value="tripo3d">Tripo3D API (Best Pixar Quality)</option>
               <option value="meshy">Meshy AI API (MESHY_API_KEY)</option>
+              <option value="builtin">Instant Low-Poly Builder (Offline)</option>
             </select>
+          </div>
+
+          <div class="p-3.5 rounded-2xl studio-subcard flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div>
+              <span class="font-bold text-slate-800 dark:text-zinc-200">🖼️ Optional: Upload Reference Character Image (Image-to-3D)</span>
+              <p class="text-[11px] text-slate-500 dark:text-zinc-400">Apni 2D Pixar/cartoon image upload karein — ya khali chhodein toh AI khud 2D concept banayega</p>
+            </div>
+            <input type="file" id="s3d-ref-image" accept="image/*" class="text-xs text-slate-600 dark:text-zinc-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-violet-600 file:text-white">
           </div>
 
           <button type="button" id="btn-s3d-generate" onclick="generate3DModel()"
@@ -356,8 +365,14 @@
               </button>
             </div>
           </div>
-          <div class="rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 to-zinc-950 border border-zinc-800 h-[420px]">
-            <model-viewer id="s3d-model-viewer" src="" alt="AI Generated 3D Model" auto-rotate camera-controls shadow-intensity="1" exposure="1.1" style="width:100%;height:100%;"></model-viewer>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div id="s3d-concept-wrap" class="hidden lg:col-span-4 rounded-2xl overflow-hidden bg-slate-900 border border-zinc-800 flex flex-col">
+              <div class="px-3 py-2 text-[11px] font-bold text-zinc-300 border-b border-zinc-800">🎨 2D Reference Concept</div>
+              <img id="s3d-concept-img" src="" alt="2D Concept" class="w-full h-full object-contain max-h-[380px] p-2">
+            </div>
+            <div id="s3d-viewer-wrap" class="lg:col-span-12 rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 to-zinc-950 border border-zinc-800 h-[420px]">
+              <model-viewer id="s3d-model-viewer" src="" alt="AI Generated 3D Model" auto-rotate camera-controls shadow-intensity="1" exposure="1.1" style="width:100%;height:100%;"></model-viewer>
+            </div>
           </div>
         </div>
 
@@ -1021,6 +1036,19 @@
           </div>
           <input type="password" id="settings-serper-key" placeholder="Optional Serper API Key (works free without it too)..." 
             class="w-full px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:border-indigo-500">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Tripo3D API Key (Pixar 3D)</label>
+            <input type="password" id="settings-tripo-key" placeholder="Optional tsk_..." 
+              class="w-full px-3.5 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-violet-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Meshy AI Key (3D Mesh)</label>
+            <input type="password" id="settings-meshy-key" placeholder="Optional msy_..." 
+              class="w-full px-3.5 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-violet-500">
+          </div>
         </div>
 
         <div>

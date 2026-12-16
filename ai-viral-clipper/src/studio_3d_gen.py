@@ -12,8 +12,11 @@ import json
 import time
 import math
 import struct
+import shutil
+import base64
 import logging
 from typing import Dict, Any, List, Optional, Tuple
+from urllib.parse import quote
 
 import numpy as np
 import requests
@@ -394,14 +397,85 @@ Return ONLY valid JSON:
         build_glb_from_parts(parts, out_glb)
         return {"model_name": bp.get("model_name", "AI 3D Model"), "parts_count": len(parts)}
 
-    def _generate_via_tripo3d(self, enhanced_prompt: str, out_glb: str) -> Dict[str, Any]:
+    def _generate_concept_image(self, enhanced_prompt: str, out_png: str) -> Optional[str]:
+        """Generates a clean Pixar-style 3D concept image on a neutral studio background via Pollinations (free)."""
+        try:
+            styled = f"{enhanced_prompt}, Pixar Disney 3D character render style, full body centered, soft studio lighting, plain solid dark grey background, no text, ultra detailed"
+            url = f"https://image.pollinations.ai/prompt/{quote(styled)}?width=768&height=768&nologo=true"
+            r = requests.get(url, timeout=45)
+            if r.status_code == 200 and len(r.content) > 5000:
+                with open(out_png, "wb") as f:
+                    f.write(r.content)
+                return out_png
+        except Exception as e:
+            logger.warning(f"Concept image generation notice: {e}")
+        return None
+
+    def _generate_via_huggingface(self, image_path: str, out_glb: str) -> Dict[str, Any]:
+        """Converts a 2D Pixar/reference image to a real sculpted .GLB via HuggingFace Hunyuan3D-2 / TripoSR."""
+        from gradio_client import Client, handle_file
+        hf_token = os.getenv("HF_TOKEN", "").strip() or None
+
+        def _extract_glb_from_res(res_obj) -> Optional[str]:
+            if isinstance(res_obj, str) and res_obj.lower().endswith((".glb", ".gltf")) and os.path.exists(res_obj):
+                return res_obj
+            if isinstance(res_obj, dict):
+                val = res_obj.get("value") or res_obj.get("path") or res_obj.get("url")
+                if val:
+                    return _extract_glb_from_res(val)
+            if isinstance(res_obj, (list, tuple)):
+                for item in res_obj:
+                    found = _extract_glb_from_res(item)
+                    if found:
+                        return found
+            return None
+
+        # Try Tencent Hunyuan3D-2 first, then TripoSR
+        spaces = [
+            ("tencent/Hunyuan3D-2", "shape_generation"),
+            ("stabilityai/TripoSR", "run"),
+        ]
+        last_err = None
+        for space_id, fn_name in spaces:
+            try:
+                client = Client(space_id, token=hf_token)
+                if space_id == "tencent/Hunyuan3D-2":
+                    res = client.predict(image=handle_file(image_path), api_name=f"/{fn_name}")
+                else:
+                    res = client.predict(handle_file(image_path), True, 0.85, 256, api_name=f"/{fn_name}")
+                glb_src = _extract_glb_from_res(res)
+                if glb_src and os.path.exists(glb_src):
+                    shutil.copy2(glb_src, out_glb)
+                    return {"model_name": f"HF {space_id.split('/')[-1]} 3D", "parts_count": 1}
+            except Exception as e:
+                last_err = e
+                logger.warning(f"HuggingFace Space '{space_id}' notice: {e}")
+        raise RuntimeError(f"HuggingFace free GPU busy/unavailable ({last_err}). Add TRIPO_API_KEY or MESHY_API_KEY in Settings for instant Pixar-grade 3D!")
+
+    def _generate_via_tripo3d(self, enhanced_prompt: str, out_glb: str, image_path: Optional[str] = None) -> Dict[str, Any]:
         key = os.getenv("TRIPO_API_KEY", "").strip()
         if not key:
-            raise RuntimeError("TRIPO_API_KEY missing in .env / Settings. Using Instant 3D Builder instead.")
+            raise RuntimeError("TRIPO_API_KEY missing in .env / Settings.")
+
+        task_payload: Dict[str, Any] = {"type": "text_to_model", "prompt": enhanced_prompt[:1000]}
+        if image_path and os.path.exists(image_path):
+            with open(image_path, "rb") as img_f:
+                up = requests.post(
+                    "https://api.tripo3d.ai/v2/openapi/upload",
+                    headers={"Authorization": f"Bearer {key}"},
+                    files={"file": (os.path.basename(image_path), img_f, "image/png")},
+                    timeout=30,
+                )
+            if up.status_code == 200 and up.json().get("data", {}).get("image_token"):
+                task_payload = {
+                    "type": "image_to_model",
+                    "file": {"type": "png", "file_token": up.json()["data"]["image_token"]},
+                }
+
         r = requests.post(
             "https://api.tripo3d.ai/v2/openapi/task",
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            json={"type": "text_to_model", "prompt": enhanced_prompt[:1000]},
+            json=task_payload,
             timeout=20,
         )
         r.raise_for_status()
@@ -415,7 +489,7 @@ Return ONLY valid JSON:
             ).json()
             st = poll.get("data", {}).get("status")
             if st == "success":
-                glb_url = poll["data"]["output"]["model"]
+                glb_url = poll["data"]["output"].get("pbr_model") or poll["data"]["output"].get("model")
                 dl = requests.get(glb_url, timeout=60)
                 with open(out_glb, "wb") as f:
                     f.write(dl.content)
@@ -424,14 +498,24 @@ Return ONLY valid JSON:
                 raise RuntimeError(f"Tripo3D task failed: {poll}")
         raise TimeoutError("Tripo3D generation timed out.")
 
-    def _generate_via_meshy(self, enhanced_prompt: str, out_glb: str) -> Dict[str, Any]:
+    def _generate_via_meshy(self, enhanced_prompt: str, out_glb: str, image_path: Optional[str] = None) -> Dict[str, Any]:
         key = os.getenv("MESHY_API_KEY", "").strip()
         if not key:
             raise RuntimeError("MESHY_API_KEY missing in .env / Settings.")
+
+        if image_path and os.path.exists(image_path):
+            with open(image_path, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode("utf-8")
+            endpoint = "https://api.meshy.ai/v1/image-to-3d"
+            payload = {"image_url": f"data:image/png;base64,{b64}", "enable_pbr": True}
+        else:
+            endpoint = "https://api.meshy.ai/v2/text-to-3d"
+            payload = {"mode": "preview", "prompt": enhanced_prompt[:600], "art_style": "sculpture"}
+
         r = requests.post(
-            "https://api.meshy.ai/v2/text-to-3d",
+            endpoint,
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            json={"mode": "preview", "prompt": enhanced_prompt[:600], "art_style": "low-poly"},
+            json=payload,
             timeout=20,
         )
         r.raise_for_status()
@@ -439,7 +523,7 @@ Return ONLY valid JSON:
         for _ in range(45):
             time.sleep(3)
             poll = requests.get(
-                f"https://api.meshy.ai/v2/text-to-3d/{task_id}",
+                f"{endpoint}/{task_id}",
                 headers={"Authorization": f"Bearer {key}"},
                 timeout=15,
             ).json()
@@ -456,19 +540,37 @@ Return ONLY valid JSON:
     def generate_model(
         self,
         user_prompt: str,
-        style: str = "Low-Poly Game Ready",
-        engine: str = "builtin",
+        style: str = "Stylized Character",
+        engine: str = "huggingface",
+        ref_image_path: Optional[str] = None,
     ) -> Dict[str, Any]:
         enhanced = self.enhance_prompt(user_prompt, style)
         slug = _slugify(user_prompt)
-        filename = f"{slug}_{int(time.time())}.glb"
+        ts = int(time.time())
+        filename = f"{slug}_{ts}.glb"
         out_glb = os.path.join(self.models_dir, filename)
+        concept_filename = f"{slug}_{ts}_concept.png"
+        concept_path = os.path.join(self.models_dir, concept_filename)
+
+        active_img = ref_image_path if (ref_image_path and os.path.exists(ref_image_path)) else None
+        if active_img:
+            shutil.copy2(active_img, concept_path)
+        elif engine in ("huggingface", "tripo3d", "meshy"):
+            active_img = self._generate_concept_image(enhanced, concept_path)
 
         used_engine = engine
+        notice = ""
         if engine == "tripo3d" and os.getenv("TRIPO_API_KEY", "").strip():
-            info = self._generate_via_tripo3d(enhanced, out_glb)
+            info = self._generate_via_tripo3d(enhanced, out_glb, image_path=active_img)
         elif engine == "meshy" and os.getenv("MESHY_API_KEY", "").strip():
-            info = self._generate_via_meshy(enhanced, out_glb)
+            info = self._generate_via_meshy(enhanced, out_glb, image_path=active_img)
+        elif engine == "huggingface" and active_img:
+            try:
+                info = self._generate_via_huggingface(active_img, out_glb)
+            except Exception as hf_err:
+                used_engine = "builtin_fallback"
+                notice = str(hf_err)
+                info = self._generate_builtin_glb(enhanced, style, out_glb)
         else:
             used_engine = "builtin"
             info = self._generate_builtin_glb(enhanced, style, out_glb)
@@ -477,11 +579,13 @@ Return ONLY valid JSON:
         entry = {
             "filename": filename,
             "model_url": f"/media/models/{filename}",
+            "concept_image_url": f"/media/models/{concept_filename}" if os.path.exists(concept_path) else None,
             "name": info.get("model_name", user_prompt[:45]),
             "prompt": user_prompt,
             "enhanced_prompt": enhanced,
             "style": style,
             "engine": used_engine,
+            "notice": notice,
             "parts_count": info.get("parts_count", 1),
             "size_kb": size_kb,
             "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),

@@ -1199,6 +1199,12 @@ async function loadSettings() {
     if (data.serper_key && document.getElementById("settings-serper-key")) {
       document.getElementById("settings-serper-key").value = data.serper_key;
     }
+    if (data.tripo_key && document.getElementById("settings-tripo-key")) {
+      document.getElementById("settings-tripo-key").value = data.tripo_key;
+    }
+    if (data.meshy_key && document.getElementById("settings-meshy-key")) {
+      document.getElementById("settings-meshy-key").value = data.meshy_key;
+    }
     if (data.fb_page_id) document.getElementById("fb-page-id").value = data.fb_page_id;
     if (data.fb_access_token) document.getElementById("fb-access-token").value = data.fb_access_token;
   } catch (e) {
@@ -1219,6 +1225,8 @@ async function saveAllSettings() {
   const backupKey = document.getElementById("settings-gemini-key-backup").value.trim();
   const pexelsKey = (document.getElementById("settings-pexels-key")?.value || "").trim();
   const serperKey = (document.getElementById("settings-serper-key")?.value || "").trim();
+  const tripoKey = (document.getElementById("settings-tripo-key")?.value || "").trim();
+  const meshyKey = (document.getElementById("settings-meshy-key")?.value || "").trim();
   const voice = document.getElementById("settings-tts-voice").value;
 
   try {
@@ -1230,6 +1238,8 @@ async function saveAllSettings() {
         gemini_key_backup: backupKey,
         pexels_key: pexelsKey,
         serper_key: serperKey,
+        tripo_key: tripoKey,
+        meshy_key: meshyKey,
         tts_voice: voice
       })
     });
@@ -2611,24 +2621,35 @@ let current3DModel = null;
 
 async function generate3DModel() {
   const prompt = (document.getElementById("s3d-prompt")?.value || "").trim();
-  const style = document.getElementById("s3d-style")?.value || "Low-Poly Game Ready";
-  const engine = document.getElementById("s3d-engine")?.value || "builtin";
-  if (!prompt) {
-    alert("Kripya 3D character ya element ka prompt likhein!");
+  const style = document.getElementById("s3d-style")?.value || "Stylized Character";
+  const engine = document.getElementById("s3d-engine")?.value || "huggingface";
+  const fileInput = document.getElementById("s3d-ref-image");
+  const refFile = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+
+  if (!prompt && !refFile) {
+    alert("Kripya 3D character ka prompt likhein ya reference image upload karein!");
     return;
   }
   const btn = document.getElementById("btn-s3d-generate");
-  if (btn) { btn.disabled = true; btn.innerText = "⏳ Building 3D .GLB Model..."; }
+  if (btn) { btn.disabled = true; btn.innerText = "⏳ Generating 2D Concept + 3D .GLB Mesh (may take 30-90s)..."; }
   try {
+    const fd = new FormData();
+    fd.append("prompt", prompt);
+    fd.append("style", style);
+    fd.append("engine", engine);
+    if (refFile) fd.append("image", refFile);
+
     const res = await fetch(API_BASE + "/api/3d/generate", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, style, engine })
+      body: fd
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
       alert("3D Generation error: " + (data.detail || "Failed"));
       return;
+    }
+    if (data.model?.notice) {
+      alert("ℹ️ Notice: " + data.model.notice);
     }
     show3DModelPreview(data.model);
     await load3DModelsGallery();
@@ -2652,6 +2673,9 @@ function show3DModelPreview(model) {
   const titleEl = document.getElementById("s3d-model-title");
   const metaEl = document.getElementById("s3d-model-meta");
   const dlBtn = document.getElementById("s3d-download-btn");
+  const conceptWrap = document.getElementById("s3d-concept-wrap");
+  const conceptImg = document.getElementById("s3d-concept-img");
+  const viewerWrap = document.getElementById("s3d-viewer-wrap");
 
   if (titleEl) titleEl.innerText = model.name || model.filename;
   if (metaEl) metaEl.innerText = `${model.style} · Engine: ${model.engine} · Size: ${model.size_kb} KB`;
@@ -2659,6 +2683,14 @@ function show3DModelPreview(model) {
   if (dlBtn) {
     dlBtn.setAttribute("href", fullUrl);
     dlBtn.setAttribute("download", model.filename);
+  }
+  if (model.concept_image_url && conceptWrap && conceptImg && viewerWrap) {
+    conceptImg.setAttribute("src", API_BASE + model.concept_image_url);
+    conceptWrap.classList.remove("hidden");
+    viewerWrap.className = "lg:col-span-8 rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 to-zinc-950 border border-zinc-800 h-[420px]";
+  } else if (conceptWrap && viewerWrap) {
+    conceptWrap.classList.add("hidden");
+    viewerWrap.className = "lg:col-span-12 rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 to-zinc-950 border border-zinc-800 h-[420px]";
   }
   if (card) card.classList.remove("hidden");
 }

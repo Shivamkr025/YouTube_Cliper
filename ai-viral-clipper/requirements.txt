@@ -17,5 +17,6 @@ requests>=2.31.0
 beautifulsoup4>=4.12.0
 lxml>=5.0.0
 pytrends>=4.9.0
+gradio_client>=1.0.0
 imageio-ffmpeg>=0.4.9
 numpy<2.0.0
