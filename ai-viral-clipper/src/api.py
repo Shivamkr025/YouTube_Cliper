@@ -32,7 +32,6 @@ from src.local_editor import LocalVideoEditor
 from src.channel_analyzer import ChannelHealthAnalyzer
 from src.ai_video_gen import AIVideoGenerator
 from src.seo_growth import SitesManager, SiteAuditor, ContentEngine, MultiCMSPublisher, DistributionAgent
-from src.studio_3d_gen import Studio3DGenerator
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -327,8 +326,6 @@ async def get_settings(request):
         "gemini_key_backup": os.getenv("GEMINI_API_KEY_BACKUP", "")[:10] + "..." if os.getenv("GEMINI_API_KEY_BACKUP") else "",
         "pexels_key": os.getenv("PEXELS_API_KEY", "")[:10] + "..." if os.getenv("PEXELS_API_KEY") else "",
         "serper_key": os.getenv("SERPER_API_KEY", "")[:10] + "..." if os.getenv("SERPER_API_KEY") else "",
-        "tripo_key": os.getenv("TRIPO_API_KEY", "")[:10] + "..." if os.getenv("TRIPO_API_KEY") else "",
-        "meshy_key": os.getenv("MESHY_API_KEY", "")[:10] + "..." if os.getenv("MESHY_API_KEY") else "",
         "tts_voice": "en-US-ChristopherNeural",
         "fb_page_id": os.getenv("FB_PAGE_ID", ""),
         "fb_access_token": os.getenv("FB_PAGE_ACCESS_TOKEN", "")[:10] + "..." if os.getenv("FB_PAGE_ACCESS_TOKEN") else ""
@@ -356,11 +353,6 @@ async def save_settings(request):
     if serper_key and not serper_key.endswith("..."):
         set_key(env_file, "SERPER_API_KEY", serper_key)
         os.environ["SERPER_API_KEY"] = serper_key
-    for env_k, req_k in [("TRIPO_API_KEY", "tripo_key"), ("MESHY_API_KEY", "meshy_key")]:
-        val = req_data.get(req_k)
-        if val and not val.endswith("..."):
-            set_key(env_file, env_k, val)
-            os.environ[env_k] = val
     if fb_page_id:
         set_key(env_file, "FB_PAGE_ID", fb_page_id)
         os.environ["FB_PAGE_ID"] = fb_page_id
@@ -1189,60 +1181,6 @@ async def seo_social_and_community(request):
         return JSONResponse({"detail": str(e)}, status_code=500)
 
 
-MODELS_DIR = os.path.join(BASE_DIR, "workspace", "models")
-os.makedirs(MODELS_DIR, exist_ok=True)
-
-
-async def studio3d_generate(request):
-    ref_tmp = None
-    try:
-        ctype = request.headers.get("content-type", "")
-        if "multipart/form-data" in ctype:
-            form = await request.form()
-            prompt = str(form.get("prompt") or "").strip()
-            style = str(form.get("style") or "Stylized Character")
-            engine = str(form.get("engine") or "huggingface")
-            up_file = form.get("image")
-            if up_file and hasattr(up_file, "read"):
-                raw_bytes = await up_file.read()
-                if raw_bytes:
-                    ref_tmp = os.path.join(TEMP_DIR, f"s3d_ref_{int(time.time())}.png")
-                    with open(ref_tmp, "wb") as rf:
-                        rf.write(raw_bytes)
-        else:
-            req_data = await request.json()
-            prompt = (req_data.get("prompt") or "").strip()
-            style = req_data.get("style", "Stylized Character")
-            engine = req_data.get("engine", "huggingface")
-
-        if not prompt and not ref_tmp:
-            return JSONResponse({"detail": "Provide a 3D prompt or reference image"}, status_code=400)
-        if not prompt:
-            prompt = "stylized 3d character from reference image"
-
-        gen = Studio3DGenerator(MODELS_DIR)
-        model = await asyncio.to_thread(gen.generate_model, prompt, style, engine, ref_tmp)
-        return JSONResponse({"success": True, "model": model})
-    except Exception as e:
-        logger.error(f"3D generation error: {e}", exc_info=True)
-        return JSONResponse({"detail": str(e)}, status_code=500)
-    finally:
-        if ref_tmp and os.path.exists(ref_tmp):
-            os.remove(ref_tmp)
-
-
-async def studio3d_list_models(request):
-    gen = Studio3DGenerator(MODELS_DIR)
-    return JSONResponse({"success": True, "models": gen.list_models()})
-
-
-async def studio3d_delete_model(request):
-    filename = request.path_params.get("filename", "")
-    gen = Studio3DGenerator(MODELS_DIR)
-    ok = gen.delete_model(filename)
-    return JSONResponse({"success": ok})
-
-
 routes = [
     Route("/", endpoint=serve_index, methods=["GET"]),
     Route("/api/status", endpoint=get_status, methods=["GET"]),
@@ -1283,11 +1221,7 @@ routes = [
     Route("/api/seo/generate-blog", endpoint=seo_generate_blog, methods=["POST"]),
     Route("/api/seo/publish", endpoint=seo_publish_article, methods=["POST"]),
     Route("/api/seo/social-kit", endpoint=seo_social_and_community, methods=["POST"]),
-    Route("/api/3d/generate", endpoint=studio3d_generate, methods=["POST"]),
-    Route("/api/3d/models", endpoint=studio3d_list_models, methods=["GET"]),
-    Route("/api/3d/models/{filename}", endpoint=studio3d_delete_model, methods=["DELETE"]),
     Mount("/media/shorts", app=StaticFiles(directory=FINAL_SHORTS_DIR), name="media_shorts"),
-    Mount("/media/models", app=StaticFiles(directory=MODELS_DIR), name="media_models"),
 ]
 
 if os.path.exists(FRONTEND_DIR):

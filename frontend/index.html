@@ -25,7 +25,6 @@
     }
   </script>
   <script src="https://unpkg.com/lucide@latest"></script>
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="bg-slate-50 dark:bg-[#09090B] text-slate-900 dark:text-zinc-100 min-h-screen flex flex-col selection:bg-indigo-600 selection:text-white">
@@ -125,14 +124,6 @@
               <span>AI Growth &amp; SEO</span>
             </span>
             <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-500/30 font-extrabold">PRO</span>
-          </button>
-          <button type="button" onclick="switchStudioTab('3d'); closeMobileSidebar();" id="nav-btn-3d"
-            class="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center justify-between">
-            <span class="flex items-center space-x-2.5">
-              <i data-lucide="box" class="w-4 h-4 text-violet-600 dark:text-violet-400"></i>
-              <span>AI 3D Studio</span>
-            </span>
-            <span class="px-1.5 py-0.5 text-[9px] rounded bg-violet-50 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 font-extrabold">3D GLB</span>
           </button>
         </div>
 
@@ -292,109 +283,6 @@
               <div class="p-3 rounded-2xl studio-subcard"><b class="text-indigo-600 dark:text-indigo-400">Step 2 (Blog + FAQ):</b> Keyword select karke <b>Generate 1500+ Word Blog &amp; FAQ</b> dabayein — formatted article + JSON-LD schema milega.</div>
               <div class="p-3 rounded-2xl studio-subcard"><b class="text-rose-600 dark:text-rose-400">Step 3 (Grow):</b> <b>Social Kit &amp; Reddit Scout</b> se X Thread, LinkedIn post &amp; 1-click Short Video script paayein!</div>
             </div>
-          </div>
-        </details>
-      </section>
-
-      <!-- Dedicated AI 3D Character & Element Studio (.GLB Generator) -->
-      <section id="studio-3d-section" class="hidden space-y-6">
-        <div class="studio-panel rounded-3xl p-6 sm:p-8 space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center space-x-3">
-              <div class="w-11 h-11 rounded-2xl bg-violet-600/15 border border-violet-500/30 flex items-center justify-center text-violet-600 dark:text-violet-400">
-                <i data-lucide="box" class="w-5 h-5"></i>
-              </div>
-              <div>
-                <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">AI 3D Character &amp; Element Studio</h2>
-                <p class="text-xs text-slate-500 dark:text-zinc-400">Generate game-ready &amp; web-ready <b>.GLB</b> 3D models with live 360° preview &amp; 1-click download</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-1.5 text-[11px]">
-              <button type="button" onclick="document.getElementById('s3d-prompt').value='cute stylized cartoon chef character, low poly game asset'" class="px-2.5 py-1 rounded-lg studio-subcard hover:border-violet-500 font-semibold">👨‍🍳 Cartoon Chef</button>
-              <button type="button" onclick="document.getElementById('s3d-prompt').value='cyberpunk robot hero character for browser game'" class="px-2.5 py-1 rounded-lg studio-subcard hover:border-violet-500 font-semibold">🤖 Cyber Robot</button>
-              <button type="button" onclick="document.getElementById('s3d-prompt').value='minimalist floating rocket for SaaS hero section'" class="px-2.5 py-1 rounded-lg studio-subcard hover:border-violet-500 font-semibold">🚀 Web Rocket</button>
-              <button type="button" onclick="document.getElementById('s3d-prompt').value='golden game treasure chest with glowing gem'" class="px-2.5 py-1 rounded-lg studio-subcard hover:border-violet-500 font-semibold">💎 Game Chest</button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
-            <input type="text" id="s3d-prompt" placeholder="Describe any 3D character or web element (e.g. cute boy in orange hoodie, Pixar style)..."
-              class="md:col-span-6 px-4 py-3.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-white focus:outline-none focus:border-violet-500 text-sm">
-            <select id="s3d-style" class="md:col-span-3 px-3.5 py-3 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-white font-semibold">
-              <option value="Stylized Character" selected>Stylized Pixar Character</option>
-              <option value="Low-Poly Game Ready">Low-Poly Game Ready</option>
-              <option value="3D Web Icon">3D Web Icon</option>
-              <option value="Realistic">Realistic</option>
-            </select>
-            <select id="s3d-engine" class="md:col-span-3 px-3.5 py-3 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-800 rounded-2xl text-slate-900 dark:text-white font-semibold">
-              <option value="huggingface" selected>Pixar 2D + HF Hunyuan3D-2 (Free)</option>
-              <option value="tripo3d">Tripo3D API (Best Pixar Quality)</option>
-              <option value="meshy">Meshy AI API (MESHY_API_KEY)</option>
-              <option value="builtin">Instant Low-Poly Builder (Offline)</option>
-            </select>
-          </div>
-
-          <div class="p-3.5 rounded-2xl studio-subcard flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div>
-              <span class="font-bold text-slate-800 dark:text-zinc-200">🖼️ Optional: Upload Reference Character Image (Image-to-3D)</span>
-              <p class="text-[11px] text-slate-500 dark:text-zinc-400">Apni 2D Pixar/cartoon image upload karein — ya khali chhodein toh AI khud 2D concept banayega</p>
-            </div>
-            <input type="file" id="s3d-ref-image" accept="image/*" class="text-xs text-slate-600 dark:text-zinc-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-violet-600 file:text-white">
-          </div>
-
-          <button type="button" id="btn-s3d-generate" onclick="generate3DModel()"
-            class="w-full py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg flex items-center justify-center space-x-2 transition">
-            <i data-lucide="sparkles" class="w-5 h-5"></i>
-            <span>Generate Interactive 3D .GLB Model</span>
-          </button>
-        </div>
-
-        <!-- 360° Model Viewer + Export Actions -->
-        <div id="s3d-viewer-card" class="hidden studio-panel rounded-3xl p-6 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 id="s3d-model-title" class="text-lg font-bold text-slate-900 dark:text-white">3D Model Preview</h3>
-              <p id="s3d-model-meta" class="text-xs text-slate-500 dark:text-zinc-400"></p>
-            </div>
-            <div class="flex flex-wrap gap-2 text-xs">
-              <a id="s3d-download-btn" href="#" download class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center space-x-1.5">
-                <span>⬇️ Download .GLB</span>
-              </a>
-              <button type="button" onclick="copy3DEmbedCode()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
-                📋 Copy Web Embed Code
-              </button>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div id="s3d-concept-wrap" class="hidden lg:col-span-4 rounded-2xl overflow-hidden bg-slate-900 border border-zinc-800 flex flex-col">
-              <div class="px-3 py-2 text-[11px] font-bold text-zinc-300 border-b border-zinc-800">🎨 2D Reference Concept</div>
-              <img id="s3d-concept-img" src="" alt="2D Concept" class="w-full h-full object-contain max-h-[380px] p-2">
-            </div>
-            <div id="s3d-viewer-wrap" class="lg:col-span-12 rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 to-zinc-950 border border-zinc-800 h-[420px]">
-              <model-viewer id="s3d-model-viewer" src="" alt="AI Generated 3D Model" auto-rotate camera-controls shadow-intensity="1" exposure="1.1" style="width:100%;height:100%;"></model-viewer>
-            </div>
-          </div>
-        </div>
-
-        <!-- Recent 3D Models Gallery -->
-        <div class="studio-panel rounded-3xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white">📦 Recent 3D .GLB Models Gallery</h3>
-            <button type="button" onclick="load3DModelsGallery()" class="px-3 py-1.5 rounded-xl studio-subcard text-xs font-semibold">Refresh</button>
-          </div>
-          <div id="s3d-gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs"></div>
-        </div>
-
-        <!-- Guide & FAQ: AI 3D Studio -->
-        <details class="studio-panel rounded-3xl p-5 text-xs group">
-          <summary class="cursor-pointer font-bold text-slate-800 dark:text-zinc-100 flex items-center justify-between list-none">
-            <span class="flex items-center space-x-2"><i data-lucide="book-open" class="w-4 h-4 text-violet-500"></i><span>Quick Guide &amp; FAQ — AI 3D Studio</span></span>
-            <span class="text-[11px] text-violet-600 dark:text-violet-400 font-semibold">Expand ▾</span>
-          </summary>
-          <div class="mt-4 pt-4 border-t border-slate-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="p-3 rounded-2xl studio-subcard"><b class="text-violet-500">Step 1:</b> Koi bhi 3D character ya web prop prompt likhein (ya preset chip click karein).</div>
-            <div class="p-3 rounded-2xl studio-subcard"><b class="text-indigo-500">Step 2:</b> <b>Generate Interactive 3D .GLB</b> dabayein — 360° viewer mein rotate &amp; zoom karke check karein.</div>
-            <div class="p-3 rounded-2xl studio-subcard"><b class="text-emerald-500">Step 3:</b> <b>Download .GLB</b> karein ya <b>Copy Web Embed Code</b> lekar apni website/game mein lagayein!</div>
           </div>
         </details>
       </section>
@@ -1036,19 +924,6 @@
           </div>
           <input type="password" id="settings-serper-key" placeholder="Optional Serper API Key (works free without it too)..." 
             class="w-full px-4 py-2.5 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:border-indigo-500">
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Tripo3D API Key (Pixar 3D)</label>
-            <input type="password" id="settings-tripo-key" placeholder="Optional tsk_..." 
-              class="w-full px-3.5 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-violet-500">
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 dark:text-zinc-200 mb-1">Meshy AI Key (3D Mesh)</label>
-            <input type="password" id="settings-meshy-key" placeholder="Optional msy_..." 
-              class="w-full px-3.5 py-2 bg-slate-50 dark:bg-[#09090B] border border-slate-300 dark:border-zinc-700 rounded-xl text-slate-900 dark:text-white text-xs focus:outline-none focus:border-violet-500">
-          </div>
         </div>
 
         <div>

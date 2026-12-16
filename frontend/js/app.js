@@ -1199,12 +1199,6 @@ async function loadSettings() {
     if (data.serper_key && document.getElementById("settings-serper-key")) {
       document.getElementById("settings-serper-key").value = data.serper_key;
     }
-    if (data.tripo_key && document.getElementById("settings-tripo-key")) {
-      document.getElementById("settings-tripo-key").value = data.tripo_key;
-    }
-    if (data.meshy_key && document.getElementById("settings-meshy-key")) {
-      document.getElementById("settings-meshy-key").value = data.meshy_key;
-    }
     if (data.fb_page_id) document.getElementById("fb-page-id").value = data.fb_page_id;
     if (data.fb_access_token) document.getElementById("fb-access-token").value = data.fb_access_token;
   } catch (e) {
@@ -1225,8 +1219,6 @@ async function saveAllSettings() {
   const backupKey = document.getElementById("settings-gemini-key-backup").value.trim();
   const pexelsKey = (document.getElementById("settings-pexels-key")?.value || "").trim();
   const serperKey = (document.getElementById("settings-serper-key")?.value || "").trim();
-  const tripoKey = (document.getElementById("settings-tripo-key")?.value || "").trim();
-  const meshyKey = (document.getElementById("settings-meshy-key")?.value || "").trim();
   const voice = document.getElementById("settings-tts-voice").value;
 
   try {
@@ -1238,8 +1230,6 @@ async function saveAllSettings() {
         gemini_key_backup: backupKey,
         pexels_key: pexelsKey,
         serper_key: serperKey,
-        tripo_key: tripoKey,
-        meshy_key: meshyKey,
         tts_voice: voice
       })
     });
@@ -1307,7 +1297,6 @@ function switchStudioTab(tab) {
   const gallerySection = document.getElementById("gallery-section");
   const healthSection = document.getElementById("health-checker-section");
   const seoSection = document.getElementById("seo-growth-section");
-  const s3dSection = document.getElementById("studio-3d-section");
   const titleEl = document.getElementById("studio-section-title");
   const subtitleEl = document.getElementById("studio-section-subtitle");
 
@@ -1316,7 +1305,6 @@ function switchStudioTab(tab) {
   const navHealth = document.getElementById("nav-btn-health");
   const navAigen = document.getElementById("nav-btn-aigen");
   const navSeo = document.getElementById("nav-btn-seo");
-  const nav3d = document.getElementById("nav-btn-3d");
 
   const inactiveNav = "w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center space-x-2.5";
   const inactiveNavEditor = "w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition flex items-center justify-between";
@@ -1326,13 +1314,11 @@ function switchStudioTab(tab) {
   if (navHealth) navHealth.className = inactiveNav;
   if (navAigen) navAigen.className = inactiveNavEditor;
   if (navSeo) navSeo.className = inactiveNavEditor;
-  if (nav3d) nav3d.className = inactiveNavEditor;
 
   if (tab === "health") {
     workspaceGrid?.classList.add("hidden");
     gallerySection?.classList.add("hidden");
     seoSection?.classList.add("hidden");
-    s3dSection?.classList.add("hidden");
     healthSection?.classList.remove("hidden");
     if (navHealth) navHealth.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition flex items-center space-x-2.5";
     return;
@@ -1342,25 +1328,12 @@ function switchStudioTab(tab) {
     workspaceGrid?.classList.add("hidden");
     gallerySection?.classList.add("hidden");
     healthSection?.classList.add("hidden");
-    s3dSection?.classList.add("hidden");
     seoSection?.classList.remove("hidden");
     if (navSeo) navSeo.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-cyan-600 text-white shadow-sm transition flex items-center justify-between";
     if (typeof loadSeoSites === "function") loadSeoSites();
     return;
   }
 
-  if (tab === "3d") {
-    workspaceGrid?.classList.add("hidden");
-    gallerySection?.classList.add("hidden");
-    healthSection?.classList.add("hidden");
-    seoSection?.classList.add("hidden");
-    s3dSection?.classList.remove("hidden");
-    if (nav3d) nav3d.className = "w-full px-3.5 py-2.5 rounded-xl text-xs font-bold bg-violet-600 text-white shadow-sm transition flex items-center justify-between";
-    if (typeof load3DModelsGallery === "function") load3DModelsGallery();
-    return;
-  }
-
-  s3dSection?.classList.add("hidden");
   seoSection?.classList.add("hidden");
   healthSection?.classList.add("hidden");
   workspaceGrid?.classList.remove("hidden");
@@ -2612,130 +2585,4 @@ function sendSeoScriptToAiVideoStudio() {
     area.value = JSON.stringify(lastSeoShortScript, null, 2);
     area.classList.remove("hidden");
   }
-}
-
-// ==========================================
-// AI 3D CHARACTER & ELEMENT STUDIO (.GLB)
-// ==========================================
-let current3DModel = null;
-
-async function generate3DModel() {
-  const prompt = (document.getElementById("s3d-prompt")?.value || "").trim();
-  const style = document.getElementById("s3d-style")?.value || "Stylized Character";
-  const engine = document.getElementById("s3d-engine")?.value || "huggingface";
-  const fileInput = document.getElementById("s3d-ref-image");
-  const refFile = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
-
-  if (!prompt && !refFile) {
-    alert("Kripya 3D character ka prompt likhein ya reference image upload karein!");
-    return;
-  }
-  const btn = document.getElementById("btn-s3d-generate");
-  if (btn) { btn.disabled = true; btn.innerText = "⏳ Generating 2D Concept + 3D .GLB Mesh (may take 30-90s)..."; }
-  try {
-    const fd = new FormData();
-    fd.append("prompt", prompt);
-    fd.append("style", style);
-    fd.append("engine", engine);
-    if (refFile) fd.append("image", refFile);
-
-    const res = await fetch(API_BASE + "/api/3d/generate", {
-      method: "POST",
-      body: fd
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      alert("3D Generation error: " + (data.detail || "Failed"));
-      return;
-    }
-    if (data.model?.notice) {
-      alert("ℹ️ Notice: " + data.model.notice);
-    }
-    show3DModelPreview(data.model);
-    await load3DModelsGallery();
-  } catch (e) {
-    alert("3D Studio error:\n" + formatFetchError(e));
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = `<i data-lucide="sparkles" class="w-5 h-5"></i><span>Generate Interactive 3D .GLB Model</span>`;
-      lucide.createIcons();
-    }
-  }
-}
-
-function show3DModelPreview(model) {
-  if (!model) return;
-  current3DModel = model;
-  const fullUrl = API_BASE + model.model_url;
-  const card = document.getElementById("s3d-viewer-card");
-  const mv = document.getElementById("s3d-model-viewer");
-  const titleEl = document.getElementById("s3d-model-title");
-  const metaEl = document.getElementById("s3d-model-meta");
-  const dlBtn = document.getElementById("s3d-download-btn");
-  const conceptWrap = document.getElementById("s3d-concept-wrap");
-  const conceptImg = document.getElementById("s3d-concept-img");
-  const viewerWrap = document.getElementById("s3d-viewer-wrap");
-
-  if (titleEl) titleEl.innerText = model.name || model.filename;
-  if (metaEl) metaEl.innerText = `${model.style} · Engine: ${model.engine} · Size: ${model.size_kb} KB`;
-  if (mv) mv.setAttribute("src", fullUrl);
-  if (dlBtn) {
-    dlBtn.setAttribute("href", fullUrl);
-    dlBtn.setAttribute("download", model.filename);
-  }
-  if (model.concept_image_url && conceptWrap && conceptImg && viewerWrap) {
-    conceptImg.setAttribute("src", API_BASE + model.concept_image_url);
-    conceptWrap.classList.remove("hidden");
-    viewerWrap.className = "lg:col-span-8 rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 to-zinc-950 border border-zinc-800 h-[420px]";
-  } else if (conceptWrap && viewerWrap) {
-    conceptWrap.classList.add("hidden");
-    viewerWrap.className = "lg:col-span-12 rounded-2xl overflow-hidden bg-gradient-to-b from-slate-900 to-zinc-950 border border-zinc-800 h-[420px]";
-  }
-  if (card) card.classList.remove("hidden");
-}
-
-async function load3DModelsGallery() {
-  const grid = document.getElementById("s3d-gallery-grid");
-  if (!grid) return;
-  try {
-    const res = await fetch(API_BASE + "/api/3d/models");
-    const data = await res.json();
-    const models = data.models || [];
-    if (models.length === 0) {
-      grid.innerHTML = `<div class="col-span-full text-center text-slate-500 py-6">No 3D .GLB models generated yet. Try generating a Cartoon Chef or Cyber Robot above!</div>`;
-      return;
-    }
-    grid.innerHTML = models.map((m, idx) => `
-      <div class="p-4 rounded-2xl studio-subcard space-y-2.5">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <h4 class="font-bold text-slate-900 dark:text-white text-sm">${m.name || m.filename}</h4>
-            <p class="text-[11px] text-slate-500 dark:text-zinc-400">${m.style} · ${m.size_kb} KB</p>
-          </div>
-          <button type="button" onclick="delete3DModel('${m.filename}')" class="text-rose-500 hover:underline text-[11px] font-semibold">Delete</button>
-        </div>
-        <div class="flex gap-2">
-          <button type="button" onclick='show3DModelPreview(${JSON.stringify(m).replace(/'/g, "&#39;")})'
-            class="flex-1 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold">👁️ 360° View</button>
-          <a href="${API_BASE + m.model_url}" download="${m.filename}"
-            class="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">⬇️ .GLB</a>
-        </div>
-      </div>
-    `).join("");
-  } catch (e) {
-    grid.innerHTML = `<div class="col-span-full text-rose-500 text-xs">Could not load 3D gallery (ensure backend :8000 is running).</div>`;
-  }
-}
-
-async function delete3DModel(filename) {
-  if (!confirm(`Delete ${filename}?`)) return;
-  await fetch(API_BASE + `/api/3d/models/${encodeURIComponent(filename)}`, { method: "DELETE" });
-  load3DModelsGallery();
-}
-
-function copy3DEmbedCode() {
-  if (!current3DModel) return;
-  const code = `<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"><\/script>\n<model-viewer src="${current3DModel.filename}" alt="${current3DModel.name}" auto-rotate camera-controls style="width:100%;height:400px;"></model-viewer>`;
-  navigator.clipboard.writeText(code).then(() => alert("✅ 3D Web Embed Code copied! Download the .GLB file and place it next to your HTML."));
 }
