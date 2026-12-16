@@ -32,6 +32,7 @@ from src.local_editor import LocalVideoEditor
 from src.channel_analyzer import ChannelHealthAnalyzer
 from src.ai_video_gen import AIVideoGenerator
 from src.seo_growth import SitesManager, SiteAuditor, ContentEngine, MultiCMSPublisher, DistributionAgent
+from src.studio_3d_gen import Studio3DGenerator
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -1181,6 +1182,38 @@ async def seo_social_and_community(request):
         return JSONResponse({"detail": str(e)}, status_code=500)
 
 
+MODELS_DIR = os.path.join(BASE_DIR, "workspace", "models")
+os.makedirs(MODELS_DIR, exist_ok=True)
+
+
+async def studio3d_generate(request):
+    try:
+        req_data = await request.json()
+        prompt = (req_data.get("prompt") or "").strip()
+        if not prompt:
+            return JSONResponse({"detail": "3D prompt is required"}, status_code=400)
+        style = req_data.get("style", "Low-Poly Game Ready")
+        engine = req_data.get("engine", "builtin")
+        gen = Studio3DGenerator(MODELS_DIR)
+        model = await asyncio.to_thread(gen.generate_model, prompt, style, engine)
+        return JSONResponse({"success": True, "model": model})
+    except Exception as e:
+        logger.error(f"3D generation error: {e}", exc_info=True)
+        return JSONResponse({"detail": str(e)}, status_code=500)
+
+
+async def studio3d_list_models(request):
+    gen = Studio3DGenerator(MODELS_DIR)
+    return JSONResponse({"success": True, "models": gen.list_models()})
+
+
+async def studio3d_delete_model(request):
+    filename = request.path_params.get("filename", "")
+    gen = Studio3DGenerator(MODELS_DIR)
+    ok = gen.delete_model(filename)
+    return JSONResponse({"success": ok})
+
+
 routes = [
     Route("/", endpoint=serve_index, methods=["GET"]),
     Route("/api/status", endpoint=get_status, methods=["GET"]),
@@ -1221,7 +1254,11 @@ routes = [
     Route("/api/seo/generate-blog", endpoint=seo_generate_blog, methods=["POST"]),
     Route("/api/seo/publish", endpoint=seo_publish_article, methods=["POST"]),
     Route("/api/seo/social-kit", endpoint=seo_social_and_community, methods=["POST"]),
+    Route("/api/3d/generate", endpoint=studio3d_generate, methods=["POST"]),
+    Route("/api/3d/models", endpoint=studio3d_list_models, methods=["GET"]),
+    Route("/api/3d/models/{filename}", endpoint=studio3d_delete_model, methods=["DELETE"]),
     Mount("/media/shorts", app=StaticFiles(directory=FINAL_SHORTS_DIR), name="media_shorts"),
+    Mount("/media/models", app=StaticFiles(directory=MODELS_DIR), name="media_models"),
 ]
 
 if os.path.exists(FRONTEND_DIR):
